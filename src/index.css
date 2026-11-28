@@ -1,0 +1,6 @@
+*{box-sizing:border-box}
+html{min-width:320px;background:#050811;scroll-behavior:smooth}
+body{margin:0;min-width:320px;min-height:100vh}
+#root{min-height:100vh}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid #5bd8e8;outline-offset:2px}
+::selection{background:#225b6b;color:#fff}
