@@ -529,3 +529,30 @@ h1{font-size:clamp(34px,4vw,58px);line-height:1.05;letter-spacing:-1.7px;margin:
   .chat-page .persistent-chat-layout .message-list { flex: 1 1 auto !important; min-height: 250px !important; max-height: none !important; overflow-y: auto !important; }
   .chat-page .persistent-chat-layout .composer-area { flex: 0 0 auto !important; }
 }
+
+
+/* Season 3 navigation and new destination pages */
+.nav-item>span:last-child{max-width:92px;text-align:center;line-height:1.15;white-space:normal}
+.circle-production-announcement{margin:22px 0 30px;padding:22px}
+.circle-production-announcement textarea{width:100%;box-sizing:border-box;min-height:110px;resize:vertical;border:1px solid #2b3a50;border-radius:12px;background:#080f1b;color:#eaf1fb;padding:14px;font:inherit}
+.circle-production-announcement .section-heading{align-items:flex-start}
+.circle-production-announcement .section-heading h2{margin:0 0 8px}
+.circle-production-announcement .section-heading p{color:#91a6c0;font-size:13px;margin:0 0 14px}
+.circle-production-announcement .compose-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px}
+.circle-production-announcement .compose-actions small{color:#8193aa}
+.influencer-room-messages{display:flex;flex-direction:column;gap:10px;max-height:440px;overflow:auto;margin:22px 0;padding:16px 0;border-top:1px solid #26364b;border-bottom:1px solid #26364b}
+.influencer-room-messages .message{max-width:90%}
+.influencer-room-composer{display:flex;gap:8px;margin:14px 0}
+.influencer-room-composer input{flex:1;min-width:0;background:#111d2d;border:1px solid #2b3a50;border-radius:11px;color:#eef4fc;padding:13px;font:inherit}
+.influencer-production-review,.influencer-block-vote{margin-top:20px;padding:17px;border:1px solid #34445b;border-radius:12px;background:#101b2a}
+.influencer-production-review h3,.influencer-block-vote h3{margin:0 0 8px}
+.influencer-production-review p,.influencer-block-vote p{color:#9aacc2;font-size:13px;line-height:1.5}
+.influencer-block-vote select{display:block;width:100%;margin:12px 0;padding:12px;border:1px solid #34445b;border-radius:9px;background:#0a1220;color:#edf4ff;font:inherit}
+.influencer-block-vote .primary-button{background:#b73550;color:#fff}
+@media(max-width:760px){
+ .nav-item>span:last-child{font-size:9px;max-width:65px;overflow-wrap:anywhere}
+ .circle-production-announcement{padding:15px}
+ .circle-production-announcement .section-heading{gap:8px}
+ .circle-production-announcement .section-heading p{font-size:11px}
+ .influencer-room-messages{max-height:360px}
+}

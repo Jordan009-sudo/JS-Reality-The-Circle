@@ -1,7 +1,7 @@
 import Login from "./Login";
 import { useEffect, useMemo, useState } from "react";
 import {
-  Home, MessageCircle, UserRound, Megaphone, CircleHelp, ShieldCheck,
+  Home, MessageCircle, UserRound, Megaphone, CircleHelp, ShieldCheck, Trophy,
   Bell, LogOut, Search, Send, Globe2, Users, LockKeyhole, Radio,
   CalendarDays, Sparkles, Settings, Trash2, Plus, ArrowLeft, Eye,
   CheckCheck, MoreHorizontal, Crown, Star, Image as ImageIcon, X,
@@ -14,8 +14,8 @@ const navItems = [
   { id: "circle", label: "Circle", icon: Home },
   { id: "chats", label: "Chats", icon: MessageCircle },
   { id: "profile", label: "Profile", icon: UserRound },
-  { id: "updates", label: "Updates", icon: Megaphone },
-  { id: "rules", label: "Rules", icon: CircleHelp },
+  { id: "rankings", label: "Rankings", icon: Trophy },
+  { id: "influencers", label: "Influencers’ Room", icon: Crown },
   { id: "production", label: "Production", icon: ShieldCheck },
 ];
 
@@ -55,52 +55,43 @@ function ContestantMessage({ message, player }) {
 }
 
 
-function ChatPage({ isSpectator, isProduction, session }) {
+function ChatPage({ isProduction, session }) {
   const [people,setPeople]=useState([]),[conversations,setConversations]=useState([]),[activeConversation,setActiveConversation]=useState(null),[messages,setMessages]=useState([]),[draft,setDraft]=useState(""),[loading,setLoading]=useState(true),[error,setError]=useState(""),[busy,setBusy]=useState(false),[mobileChatOpen,setMobileChatOpen]=useState(false);
   const loadConversations=async()=>{const {data,error}=await supabase.rpc("get_chat_conversations");if(error){setError(error.message);return;}const rows=Array.isArray(data)?data:[];setConversations(rows);setActiveConversation(old=>old&&rows.some(r=>r.id===old)?old:(rows.find(r=>r.kind==="group")?.id||rows[0]?.id||null));};
   const loadMessages=async(id=activeConversation, kind=null)=>{
-    if(!id && kind !== "public") return;
-    const selectedKind = kind || conversations.find(c=>c.id===id)?.kind;
-    const result = selectedKind === "public"
-      ? await supabase.rpc("get_public_chat_messages")
-      : await supabase.rpc("get_chat_messages",{p_conversation_id:id});
+    if(!id) return;
+    const result = await supabase.rpc("get_chat_messages",{p_conversation_id:id});
     if(result.error) setError(result.error.message);
     else setMessages(Array.isArray(result.data)?result.data:[]);
   };
-  useEffect(()=>{let alive=true;const start=async()=>{setLoading(true);setError("");if(isSpectator){const {data,error}=await supabase.rpc("get_public_chat_messages");if(!alive)return;if(error)setError(error.message);else setMessages(Array.isArray(data)?data:[]);}else{const [c,p]=await Promise.all([supabase.rpc("get_chat_conversations"),supabase.rpc("get_chat_people")]);if(!alive)return;if(c.error)setError(c.error.message);else{const rows=Array.isArray(c.data)?c.data:[];setConversations(rows);setActiveConversation(rows.find(r=>r.kind==="group")?.id||rows[0]?.id||null);}if(p.error)setError(p.error.message);else setPeople(Array.isArray(p.data)?p.data:[]);}if(alive)setLoading(false);};start();return()=>{alive=false;};},[isSpectator,session?.user?.id]);
-  useEffect(()=>{if(!isSpectator&&activeConversation)loadMessages(activeConversation);},[activeConversation,isSpectator,conversations]);
-  useEffect(()=>{const t=window.setInterval(()=>{if(isSpectator)supabase.rpc("get_public_chat_messages").then(({data,error})=>{if(!error)setMessages(Array.isArray(data)?data:[]);});else if(activeConversation)loadMessages(activeConversation);},4000);return()=>window.clearInterval(t);},[activeConversation,isSpectator]);
+  useEffect(()=>{let alive=true;const start=async()=>{setLoading(true);setError("");const [c,p]=await Promise.all([supabase.rpc("get_chat_conversations"),supabase.rpc("get_chat_people")]);if(!alive)return;if(c.error)setError(c.error.message);else{const rows=Array.isArray(c.data)?c.data:[];setConversations(rows);setActiveConversation(rows.find(r=>r.kind==="group")?.id||rows[0]?.id||null);}if(p.error)setError(p.error.message);else setPeople(Array.isArray(p.data)?p.data:[]);if(alive)setLoading(false);};start();return()=>{alive=false;};},[session?.user?.id]);
+  useEffect(()=>{if(activeConversation)loadMessages(activeConversation);},[activeConversation,conversations]);
+  useEffect(()=>{const t=window.setInterval(()=>{if(activeConversation)loadMessages(activeConversation);},4000);return()=>window.clearInterval(t);},[activeConversation]);
   const openPrivate=async p=>{setError("");const {data,error}=await supabase.rpc("open_private_chat",{p_other_user_id:p.user_id});if(error){setError(error.message);return;}await loadConversations();setActiveConversation(data);setMobileChatOpen(true);};
   const send=async()=>{
     const content=draft.trim();
     if(!content||busy) return;
     setBusy(true); setError("");
-    const activeKind = conversations.find(c=>c.id===activeConversation)?.kind;
     let result;
-    if(activeKind === "public") {
-      result = isProduction
-        ? await supabase.rpc("production_send_chat_message",{p_content:content})
-        : await supabase.rpc("send_public_chat_message",{p_content:content});
-    } else if (isProduction) {
+    if (isProduction) {
       result = await supabase.rpc("production_send_conversation_message",{p_conversation_id:activeConversation,p_content:content});
     } else {
       result = await supabase.rpc("send_chat_message",{p_conversation_id:activeConversation,p_content:content});
     }
     if(result.error) setError(result.error.message);
-    else { setDraft(""); await loadMessages(activeConversation,activeKind); }
+    else { setDraft(""); await loadMessages(activeConversation); }
     setBusy(false);
   };
   const remove=async id=>{const {error}=await supabase.rpc("delete_chat_message",{p_message_id:id});if(error)setError(error.message);else await loadMessages(activeConversation);};
   const active=conversations.find(c=>c.id===activeConversation);
   return <div className="page chat-page"><div className="page-heading"><div><div className="eyebrow">THE CIRCLE · CONVERSATIONS</div><h1>Chats</h1><p>Real conversations, saved securely.</p></div></div>
-    <div className={`chat-layout persistent-chat-layout ${mobileChatOpen?"mobile-chat-open":"mobile-chat-list"}`}>{!isSpectator&&<aside className="chat-sidebar panel"><div className="chat-sidebar-title"><strong>Messages</strong></div>
-      {conversations.map(c=><button key={c.id} className={`chat-choice ${activeConversation===c.id?"active":""}`} onClick={()=>{setActiveConversation(c.id);setMobileChatOpen(true);}}><span className="chat-choice-icon">{c.kind==="group"?<Users size={19}/>:c.kind==="public"?<Globe2 size={19}/>:<MessageCircle size={19}/>}</span><span className="chat-choice-copy"><strong>{c.title}</strong><small>{c.kind==="private"?"Private conversation":c.kind==="group"?"Season 3 contestants":"Public spectator chat"}</small></span></button>)}
-      <div className="sidebar-label">START A PRIVATE CHAT</div>{people.map(p=><button key={p.user_id} className="chat-choice" onClick={()=>openPrivate(p)}><Avatar player={{name:p.profile_name,avatar_url:p.avatar_url}} size="small"/><span className="chat-choice-copy"><strong>{p.profile_name}</strong><small>Message privately</small></span></button>)}</aside>}
-      <section className={`conversation panel ${mobileChatOpen||isSpectator?"mobile-conversation-visible":""}`}><header className="conversation-header">{!isSpectator&&<button className="chat-back-button" onClick={()=>setMobileChatOpen(false)} aria-label="Back to conversations"><ArrowLeft size={21}/></button>}{active?.kind==="private"&&!isSpectator?<Avatar player={{name:active.title,avatar_url:active.avatar_url||people.find(p=>p.profile_name===active.title)?.avatar_url}} size="small"/>:<div className="conversation-title-icon"><MessageCircle size={21}/></div>}<div className="conversation-title"><strong>{isSpectator?"Public Chat":active?.title||"Conversations"}</strong><small>{active?.kind==="private"?"Private conversation":active?.kind==="group"?"Season 3 contestants":isSpectator?"Visible to anyone · Visitors are read-only":"Conversation"}</small></div><span className="live-pill"><span/> LIVE</span></header>
-        {isSpectator&&<div className="spectator-banner"><Eye size={17}/><span><strong>Public spectator chat</strong> — anyone can read messages. Sign in to participate.</span></div>}
+    <div className={`chat-layout persistent-chat-layout ${mobileChatOpen?"mobile-chat-open":"mobile-chat-list"}`}><aside className="chat-sidebar panel"><div className="chat-sidebar-title"><strong>Messages</strong></div>
+      {conversations.map(c=><button key={c.id} className={`chat-choice ${activeConversation===c.id?"active":""}`} onClick={()=>{setActiveConversation(c.id);setMobileChatOpen(true);}}><span className="chat-choice-icon">{c.kind==="group"?<Users size={19}/>:<MessageCircle size={19}/>}</span><span className="chat-choice-copy"><strong>{c.title}</strong><small>{c.kind==="private"?"Private conversation":"Season 3 contestants"}</small></span></button>)}
+      <div className="sidebar-label">START A PRIVATE CHAT</div>{people.map(p=><button key={p.user_id} className="chat-choice" onClick={()=>openPrivate(p)}><Avatar player={{name:p.profile_name,avatar_url:p.avatar_url}} size="small"/><span className="chat-choice-copy"><strong>{p.profile_name}</strong><small>Message privately</small></span></button>)}</aside>
+      <section className={`conversation panel ${mobileChatOpen?"mobile-conversation-visible":""}`}><header className="conversation-header"><button className="chat-back-button" onClick={()=>setMobileChatOpen(false)} aria-label="Back to conversations"><ArrowLeft size={21}/></button>{active?.kind==="private"?<Avatar player={{name:active.title,avatar_url:active.avatar_url||people.find(p=>p.profile_name===active.title)?.avatar_url}} size="small"/>:<div className="conversation-title-icon"><MessageCircle size={21}/></div>}<div className="conversation-title"><strong>{active?.title||"Conversations"}</strong><small>{active?.kind==="private"?"Private conversation":active?.kind==="group"?"Season 3 contestants":"Conversation"}</small></div><span className="live-pill"><span/> LIVE</span></header>
         <div className="message-list">{loading?<div className="empty-state"><strong>Loading messages...</strong></div>:messages.map(m=><article key={m.id} className={`message ${m.is_production?"production-message":"contestant-message"}`}>{m.is_production?<div className="production-message-top"><span className="production-mark"><ShieldCheck size={15}/> JS REALITY</span><span className="production-tag">PRODUCTION</span><time>{new Date(m.created_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</time></div>:<div className="message-meta"><strong>{m.sender_name||"Contestant"}</strong><time>{new Date(m.created_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</time></div>}<p>{m.content}</p>{isProduction&&<button className="icon-button danger-button" onClick={()=>remove(m.id)} aria-label="Delete message"><Trash2 size={15}/></button>}</article>)}
         {!loading&&messages.length===0&&<div className="empty-state"><MessageCircle size={28}/><strong>No messages yet</strong><span>Start the conversation.</span></div>}</div>
-        <footer className="composer-area">{isSpectator?<div className="spectator-readonly"><LockKeyhole size={17}/><span>Visitors can read this chat but cannot post.</span></div>:<div className="composer"><input value={draft} maxLength={1000} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>e.key==="Enter"&&send()} placeholder="Write a message..."/><button className="send-button" onClick={send} disabled={!draft.trim()||busy}><Send size={18}/></button></div>}<small className="chat-footnote">Messages are stored in Supabase. Production can review contestant conversations.</small></footer>
+        <footer className="composer-area"><div className="composer"><input value={draft} maxLength={1000} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>e.key==="Enter"&&send()} placeholder="Write a message..."/><button className="send-button" onClick={send} disabled={!draft.trim()||busy}><Send size={18}/></button></div><small className="chat-footnote">Messages are stored in Supabase. Production can review contestant conversations.</small></footer>
       </section></div>{error&&<div className="contestant-notice error chat-error">{error}</div>}</div>;
 }
 
@@ -190,6 +181,57 @@ function CircleRatings() {
   if (state.status === "open") return <section className="panel circle-ratings-card"><div className="rating-heading"><div><div className="eyebrow">THE CIRCLE · ROUND {state.round.round_number}</div><h2>Rate your fellow Circle contestants</h2></div><span className="rating-status open">RATINGS OPEN</span></div><p>Give every other contestant a rating from 1 to 5 stars. Your ratings are private and cannot be changed after submission.</p><div className="rating-player-list">{(state.players || []).map(p => <div className="rating-player-row" key={p.user_id}><div className="rating-player-identity">{p.avatar_url ? <img src={p.avatar_url} alt=""/> : <span>{p.profile_name?.slice(0,1) || "?"}</span>}<strong>{p.profile_name}</strong></div><div className="rating-stars" aria-label={`Rating ${scores[p.user_id] || 3} out of 5`}>{[1,2,3,4,5].map(n => <button type="button" key={n} className={n <= (scores[p.user_id] || 3) ? "selected" : ""} onClick={() => setScores(old => ({...old,[p.user_id]:n}))} aria-label={`${n} stars`}>★</button>)}</div></div>)}</div>{error && <div className="rating-alert error">{error}</div>}{notice && <div className="rating-success">{notice}</div>}<div className="rating-submit-row"><small>Rate all {state.players?.length || 0} other contestants before submitting.</small><button className="primary-button" onClick={submit} disabled={busy || !state.players?.length}>{busy ? "Submitting..." : "Submit my ratings"}</button></div></section>;
   return <section className="panel circle-ratings-card"><div className="rating-heading"><div><div className="eyebrow">THE CIRCLE · ROUND {state.round?.round_number || "—"}</div><h2>Your Influencers</h2></div><span className="rating-status published">RESULTS REVEALED</span></div><p>The Circle has spoken. These two contestants received the highest average ratings and are this round's Influencers.</p><div className="influencer-result-grid">{(state.influencers || []).map((p,i)=><div className="influencer-result" key={p.user_id}><Crown size={24}/><span>INFLUENCER {i+1}</span><strong>{p.profile_name}</strong><small>{Number(p.average_rating).toFixed(2)} average rating</small></div>)}</div></section>;
 }
+
+function ProductionCircleHome({ feedPosts, feedLoading, feedError, onFeedPost, onDeleteFeedPost }) {
+  const [announcement, setAnnouncement] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const publish = async () => {
+    const text = announcement.trim(); if (!text || busy) return;
+    setBusy(true); setNotice("");
+    const result = await onFeedPost(text);
+    if (result?.error) setNotice(result.error);
+    else { setAnnouncement(""); setNotice("Official announcement published to the Circle Feed."); }
+    setBusy(false);
+  };
+  return <div className="page">
+    <div className="eyebrow">JS REALITY · SEASON 03</div><h1 className="hero-title">The Circle</h1>
+    <p className="hero-subtitle">Production view · Circle Feed and official announcements.</p>
+    <section className="panel production-compose circle-production-announcement">
+      <div className="section-heading"><div><h2>Post as Production</h2><p>Announcements are published directly to the live Circle Feed with distinctive Production styling.</p></div><span className="production-tag">OFFICIAL</span></div>
+      <textarea value={announcement} onChange={e=>setAnnouncement(e.target.value)} maxLength={1000} rows={4} placeholder="Write an official Production message..."/>
+      <div className="compose-actions"><small>{announcement.length}/1000</small><button className="primary-button" onClick={publish} disabled={!announcement.trim()||busy}><Send size={16}/>{busy?"Publishing...":"Publish message"}</button></div>
+      {notice && <div className={notice.includes("published")?"rating-success":"rating-alert error"}>{notice}</div>}
+    </section>
+    <CircleFeed posts={feedPosts} loading={feedLoading} error={feedError} onPost={async()=>({error:"Only Production announcements can be published here."})} onDelete={onDeleteFeedPost} isProduction />
+  </div>;
+}
+
+function RankingsPage({ isProduction }) {
+  return <div className="page narrow-page"><div className="eyebrow">THE CIRCLE · GAME RESULTS</div><h1 className="hero-title">Rankings</h1><p className="hero-subtitle">Ratings rounds, published results and the Influencers of each round.</p>{isProduction ? <ProductionRatings seasonStatus="live"/> : <CircleRatings/>}</div>;
+}
+
+function InfluencersRoom({ isProduction }) {
+  const [state,setState]=useState(null); const [messages,setMessages]=useState([]); const [draft,setDraft]=useState("");
+  const [target,setTarget]=useState(""); const [busy,setBusy]=useState(false); const [error,setError]=useState(""); const [notice,setNotice]=useState("");
+  const load=async()=>{ const {data,error}=await supabase.rpc(isProduction?"production_get_influencers_room":"get_influencers_room_state"); if(error){setError(error.message);return;} setError("");setState(data||{});setMessages(data?.messages||[]); };
+  useEffect(()=>{load();const t=setInterval(load,4000);return()=>clearInterval(t);},[isProduction]);
+  const send=async()=>{if(!draft.trim()||busy)return;setBusy(true);const {error}=await supabase.rpc("send_influencers_room_message",{p_content:draft.trim()});if(error)setError(error.message);else{setDraft("");await load();}setBusy(false);};
+  const vote=async()=>{if(!target||busy)return;setBusy(true);setError("");const {error}=await supabase.rpc("submit_influencer_block_vote",{p_target_user_id:target});if(error)setError(error.message);else{setNotice("Your block decision has been submitted.");await load();}setBusy(false);};
+  const confirm=async()=>{if(!state?.decision?.id||busy)return;if(!window.confirm("Confirm the Influencers’ agreed blocking decision?"))return;setBusy(true);const {error}=await supabase.rpc("production_confirm_influencer_block",{p_decision_id:state.decision.id});if(error)setError(error.message);else{setNotice("The Influencers’ decision has been confirmed by Production.");await load();}setBusy(false);};
+  const influencers=state?.influencers||[];
+  return <div className="page narrow-page"><div className="eyebrow">THE CIRCLE · PRIVATE ROOM</div><h1 className="hero-title">Influencers’ Room</h1><p className="hero-subtitle">A private space for the current Influencers to discuss their blocking decision.</p>
+    {error&&<div className="rating-alert error">{error}</div>}{notice&&<div className="rating-success">{notice}</div>}
+    {!state?.available || (!isProduction && !state?.is_influencer) ? <section className="panel circle-ratings-card"><h2>{state?.available ? "Influencers only" : "The room is closed"}</h2><p>{state?.available ? "This private room is only visible to the two current Influencers." : "The Influencers’ Room opens once the ratings results have been published."}</p></section> : <>
+      <section className="panel circle-ratings-card"><div className="rating-heading"><h2>{isProduction?"Production · Room monitoring":"Current Influencers"}</h2><span className="rating-status published">PRIVATE</span></div><div className="influencer-result-grid">{influencers.map((p,i)=><div className="influencer-result" key={p.user_id}><Crown/><span>INFLUENCER {i+1}</span><strong>{p.profile_name}</strong></div>)}</div>
+      <div className="influencer-room-messages">{messages.map(m=><article className="message contestant-message" key={m.id}><div className="message-meta"><strong>{m.profile_name}</strong><time>{new Date(m.created_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</time></div><p>{m.content}</p></article>)}{!messages.length&&<div className="empty-state"><strong>No messages yet</strong><span>Start the discussion.</span></div>}</div>
+      {!isProduction&&state.is_influencer&&<div className="composer influencer-room-composer"><input value={draft} maxLength={1000} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>e.key==="Enter"&&send()} placeholder="Discuss your decision..."/><button className="send-button" onClick={send} disabled={!draft.trim()||busy}><Send size={17}/></button></div>}
+      {isProduction&&<div className="influencer-production-review"><h3>Blocking decision</h3>{state.decision?<><p>Agreed target: <strong>{state.decision.target_profile_name||"Contestant"}</strong></p><p>Status: <strong>{state.decision.status}</strong></p>{state.decision.status==="pending_confirmation"&&<button className="primary-button" disabled={busy} onClick={confirm}>Confirm blocking decision</button>}</>:<p>The Influencers have not agreed on a blocking decision yet.</p>}</div>}
+      {!isProduction&&state.is_influencer&&<div className="influencer-block-vote"><h3>Agree on who to block</h3><p>Both Influencers must select the same contestant. Production will then review and confirm the decision.</p><select value={target} onChange={e=>setTarget(e.target.value)}><option value="">Choose a contestant...</option>{(state.eligible_targets||[]).map(p=><option key={p.user_id} value={p.user_id}>{p.profile_name}</option>)}</select><button className="primary-button" disabled={!target||busy||state.decision?.status==="pending_confirmation"||state.decision?.status==="confirmed"} onClick={vote}>BLOCK</button></div>}
+      </section></>}
+  </div>;
+}
+
 
 function CirclePage({ lobby, loading, error, setActiveTab, feedPosts, feedLoading, feedError, onFeedPost, onDeleteFeedPost }) {
   const [search, setSearch] = useState("");
@@ -329,7 +371,7 @@ function UpdatesPage() {
 }
 
 function RulesPage() {
-  const rules = ["Respect every contestant. Bullying, harassment and discriminatory behaviour are not permitted.", "Do not share screenshots or private conversations outside the game unless Production has explicitly authorised it.", "Do not use bots, automation or outside assistance to gain an unfair advantage.", "Public Chat is visible to anyone visiting the website. Do not share personal or sensitive information there.", "Production decisions, including blocking and game rulings, must be respected.", "Private and group chats are private to their participants, but authorised Production members may review in-game conversations for moderation and game administration."];
+  const rules = ["Respect every contestant. Bullying, harassment and discriminatory behaviour are not permitted.", "Do not share screenshots or private conversations outside the game unless Production has explicitly authorised it.", "Do not use bots, automation or outside assistance to gain an unfair advantage.", "Production decisions, including blocking and game rulings, must be respected.", "Private and group chats are private to their participants, but authorised Production members may review in-game conversations for moderation and game administration."];
   return <div className="page narrow-page"><div className="eyebrow">PLAY FAIR · PLAY YOUR GAME</div><h1>Rules</h1><p className="hero-subtitle">The rules every Circle contestant must follow.</p><div className="rules-list">{rules.map((rule, i) => <div className="rule-item panel" key={rule}><span>{String(i + 1).padStart(2, "0")}</span><p>{rule}</p></div>)}</div></div>;
 }
 
@@ -441,7 +483,7 @@ function ProductionSeasonReset({ onResetComplete }) {
   </section>;
 }
 
-function ProductionPage({ onProductionPost, onProductionFeedPost, feedPosts, feedLoading, feedError, onDeleteFeedPost, players, messages, onDelete }) {
+function ProductionPage({ onProductionFeedPost, feedPosts, feedLoading, feedError, onDeleteFeedPost }) {
   const [announcement, setAnnouncement] = useState("");
   const [notice, setNotice] = useState("");
   const [noticeType, setNoticeType] = useState("success");
@@ -835,12 +877,6 @@ function ProductionPage({ onProductionPost, onProductionFeedPost, feedPosts, fee
           <Users />
           <strong>{createdContestants.length}</strong>
           <span>Contestant profiles</span>
-        </div>
-
-        <div className="production-stat panel">
-          <MessageCircle />
-          <strong>{messages.length}</strong>
-          <span>Public messages</span>
         </div>
 
         <div className="production-stat panel">
@@ -1275,41 +1311,6 @@ function ProductionPage({ onProductionPost, onProductionFeedPost, feedPosts, fee
 
       </section>
 
-      {/* PUBLIC CHAT MODERATION */}
-
-      <section className="panel production-compose">
-
-        <div className="section-heading">
-          <h2>Public chat moderation</h2>
-          <span className="count-pill">
-            {messages.length} messages
-          </span>
-        </div>
-
-        {messages.map((m) => (
-          <div className="moderation-row" key={m.id}>
-
-            <div>
-              <strong>{m.sender}</strong>
-              <p>{m.text}</p>
-              <small>
-                {m.time} · {m.role === "production" ? "Production" : "Contestant"}
-              </small>
-            </div>
-
-            <button
-              className="icon-button danger-button"
-              onClick={() => onDelete(m.id)}
-              title="Delete message"
-            >
-              <Trash2 size={17} />
-            </button>
-
-          </div>
-        ))}
-
-      </section>
-
       <CircleFeed
         posts={feedPosts}
         loading={feedLoading}
@@ -1406,7 +1407,7 @@ const [showLogin, setShowLogin] = useState(false);
   setUserRole(role);
 
   if (role === "production") {
-    setActiveTab("production");
+    setActiveTab("circle");
   } else if (role === "contestant") {
     setActiveTab("circle");
   } else {
@@ -1542,13 +1543,10 @@ const isSpectator = !isProduction && !isContestant;
     await loadCircleFeed();
   };
 
-  const [activeTab, setActiveTab] = useState(isSpectator ? "chats" : "circle");
-  const [messages, setMessages] = useState([]);
+  const [activeTab, setActiveTab] = useState("circle");
   const [players] = useState([]);
   const [toast, setToast] = useState("");
 
-  const sendProductionMessage = async (text) => { const { error } = await supabase.rpc("production_send_chat_message", { p_content: text }); setToast(error ? error.message : "Official Production message published"); setActiveTab("chats"); window.setTimeout(() => setToast(""), 3000); };
-  const deleteMessage = async (id) => { const { error } = await supabase.rpc("delete_chat_message", { p_message_id: id }); if (error) setToast(error.message); };
   const activeLabel = navItems.find((n) => n.id === activeTab)?.label || "Circle";
 
 const page = useMemo(() => {
@@ -1566,9 +1564,7 @@ const page = useMemo(() => {
 
   switch (activeTab) {
     case "chats":
-      return (
-        <ChatPage isSpectator={isSpectator} isProduction={isProduction} session={session} />
-      );
+      return isSpectator ? null : <ChatPage isProduction={isProduction} session={session} />;
 
     case "profile":
       return isContestant ? <ProfilePage profile={myCircleProfile} loading={profileLoading} onSave={saveMyCircleProfile} /> : null;
@@ -1579,29 +1575,31 @@ const page = useMemo(() => {
     case "rules":
       return <RulesPage />;
 
+    case "rankings":
+      return (isContestant || isProduction) ? <RankingsPage isProduction={isProduction} /> : null;
+
+    case "influencers":
+      return (isContestant || isProduction) ? <InfluencersRoom isProduction={isProduction} /> : null;
+
     case "production":
       return isProduction ? (
         <ProductionPage
-          onProductionPost={sendProductionMessage}
           onProductionFeedPost={createProductionFeedPost}
           feedPosts={feedPosts}
           feedLoading={feedLoading}
           feedError={feedError}
           onDeleteFeedPost={deleteCircleFeedPost}
-          players={players}
-          messages={messages}
-          onDelete={deleteMessage}
         />
       ) : null;
 
     default:
+      if (isProduction) return <ProductionCircleHome feedPosts={feedPosts} feedLoading={feedLoading} feedError={feedError} onFeedPost={createProductionFeedPost} onDeleteFeedPost={deleteCircleFeedPost} />;
       return isContestant
         ? <CirclePage lobby={circleLobby} loading={lobbyLoading} error={lobbyError} setActiveTab={setActiveTab} feedPosts={feedPosts} feedLoading={feedLoading} feedError={feedError} onFeedPost={createContestantFeedPost} onDeleteFeedPost={deleteCircleFeedPost} />
         : <CirclePage lobby={null} loading={false} error="" setActiveTab={setActiveTab} feedPosts={[]} feedLoading={false} feedError="" onFeedPost={createContestantFeedPost} onDeleteFeedPost={deleteCircleFeedPost} />;
   }
 }, [
   activeTab,
-  messages,
   feedPosts,
   feedLoading,
   feedError,
@@ -1659,8 +1657,8 @@ const page = useMemo(() => {
     <main className="main-content">{page}</main>
     <nav className="bottom-nav" aria-label="Main navigation">
       {navItems.map(({ id, label, icon: Icon }) => {
-  // Spectators can only see Circle and Chats.
-  if (isSpectator && id !== "chats" && id !== "circle") return null;
+  // Spectators can only see the Circle page. Public Chat has been removed.
+  if (isSpectator && id !== "circle") return null;
 
   // Contestants must never see the Production dashboard.
   if (isContestant && id === "production") return null;
