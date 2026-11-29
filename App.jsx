@@ -1,7 +1,7 @@
 import Login from "./Login";
 import { useEffect, useMemo, useState } from "react";
 import {
-  Home, MessageCircle, UserRound, Megaphone, CircleHelp, ShieldCheck,
+  Home, MessageCircle, UserRound, Megaphone, CircleHelp, ShieldCheck, Trophy,
   Bell, LogOut, Search, Send, Globe2, Users, LockKeyhole, Radio,
   CalendarDays, Sparkles, Settings, Trash2, Plus, ArrowLeft, Eye,
   CheckCheck, MoreHorizontal, Crown, Star, Image as ImageIcon, X,
@@ -14,8 +14,8 @@ const navItems = [
   { id: "circle", label: "Circle", icon: Home },
   { id: "chats", label: "Chats", icon: MessageCircle },
   { id: "profile", label: "Profile", icon: UserRound },
-  { id: "updates", label: "Updates", icon: Megaphone },
-  { id: "rules", label: "Rules", icon: CircleHelp },
+  { id: "rankings", label: "Rankings", icon: Trophy },
+  { id: "influencers", label: "Influencers’ Room", icon: Crown },
   { id: "production", label: "Production", icon: ShieldCheck },
 ];
 
@@ -190,6 +190,57 @@ function CircleRatings() {
   if (state.status === "open") return <section className="panel circle-ratings-card"><div className="rating-heading"><div><div className="eyebrow">THE CIRCLE · ROUND {state.round.round_number}</div><h2>Rate your fellow Circle contestants</h2></div><span className="rating-status open">RATINGS OPEN</span></div><p>Give every other contestant a rating from 1 to 5 stars. Your ratings are private and cannot be changed after submission.</p><div className="rating-player-list">{(state.players || []).map(p => <div className="rating-player-row" key={p.user_id}><div className="rating-player-identity">{p.avatar_url ? <img src={p.avatar_url} alt=""/> : <span>{p.profile_name?.slice(0,1) || "?"}</span>}<strong>{p.profile_name}</strong></div><div className="rating-stars" aria-label={`Rating ${scores[p.user_id] || 3} out of 5`}>{[1,2,3,4,5].map(n => <button type="button" key={n} className={n <= (scores[p.user_id] || 3) ? "selected" : ""} onClick={() => setScores(old => ({...old,[p.user_id]:n}))} aria-label={`${n} stars`}>★</button>)}</div></div>)}</div>{error && <div className="rating-alert error">{error}</div>}{notice && <div className="rating-success">{notice}</div>}<div className="rating-submit-row"><small>Rate all {state.players?.length || 0} other contestants before submitting.</small><button className="primary-button" onClick={submit} disabled={busy || !state.players?.length}>{busy ? "Submitting..." : "Submit my ratings"}</button></div></section>;
   return <section className="panel circle-ratings-card"><div className="rating-heading"><div><div className="eyebrow">THE CIRCLE · ROUND {state.round?.round_number || "—"}</div><h2>Your Influencers</h2></div><span className="rating-status published">RESULTS REVEALED</span></div><p>The Circle has spoken. These two contestants received the highest average ratings and are this round's Influencers.</p><div className="influencer-result-grid">{(state.influencers || []).map((p,i)=><div className="influencer-result" key={p.user_id}><Crown size={24}/><span>INFLUENCER {i+1}</span><strong>{p.profile_name}</strong><small>{Number(p.average_rating).toFixed(2)} average rating</small></div>)}</div></section>;
 }
+
+function ProductionCircleHome({ feedPosts, feedLoading, feedError, onFeedPost, onDeleteFeedPost }) {
+  const [announcement, setAnnouncement] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const publish = async () => {
+    const text = announcement.trim(); if (!text || busy) return;
+    setBusy(true); setNotice("");
+    const result = await onFeedPost(text);
+    if (result?.error) setNotice(result.error);
+    else { setAnnouncement(""); setNotice("Official announcement published to the Circle Feed."); }
+    setBusy(false);
+  };
+  return <div className="page">
+    <div className="eyebrow">JS REALITY · SEASON 03</div><h1 className="hero-title">The Circle</h1>
+    <p className="hero-subtitle">Production view · Circle Feed and official announcements.</p>
+    <section className="panel production-compose circle-production-announcement">
+      <div className="section-heading"><div><h2>Post as Production</h2><p>Announcements are published directly to the live Circle Feed with distinctive Production styling.</p></div><span className="production-tag">OFFICIAL</span></div>
+      <textarea value={announcement} onChange={e=>setAnnouncement(e.target.value)} maxLength={1000} rows={4} placeholder="Write an official Production message..."/>
+      <div className="compose-actions"><small>{announcement.length}/1000</small><button className="primary-button" onClick={publish} disabled={!announcement.trim()||busy}><Send size={16}/>{busy?"Publishing...":"Publish message"}</button></div>
+      {notice && <div className={notice.includes("published")?"rating-success":"rating-alert error"}>{notice}</div>}
+    </section>
+    <CircleFeed posts={feedPosts} loading={feedLoading} error={feedError} onPost={async()=>({error:"Only Production announcements can be published here."})} onDelete={onDeleteFeedPost} isProduction />
+  </div>;
+}
+
+function RankingsPage({ isProduction }) {
+  return <div className="page narrow-page"><div className="eyebrow">THE CIRCLE · GAME RESULTS</div><h1 className="hero-title">Rankings</h1><p className="hero-subtitle">Ratings rounds, published results and the Influencers of each round.</p>{isProduction ? <ProductionRatings seasonStatus="live"/> : <CircleRatings/>}</div>;
+}
+
+function InfluencersRoom({ isProduction }) {
+  const [state,setState]=useState(null); const [messages,setMessages]=useState([]); const [draft,setDraft]=useState("");
+  const [target,setTarget]=useState(""); const [busy,setBusy]=useState(false); const [error,setError]=useState(""); const [notice,setNotice]=useState("");
+  const load=async()=>{ const {data,error}=await supabase.rpc(isProduction?"production_get_influencers_room":"get_influencers_room_state"); if(error){setError(error.message);return;} setError("");setState(data||{});setMessages(data?.messages||[]); };
+  useEffect(()=>{load();const t=setInterval(load,4000);return()=>clearInterval(t);},[isProduction]);
+  const send=async()=>{if(!draft.trim()||busy)return;setBusy(true);const {error}=await supabase.rpc("send_influencers_room_message",{p_content:draft.trim()});if(error)setError(error.message);else{setDraft("");await load();}setBusy(false);};
+  const vote=async()=>{if(!target||busy)return;setBusy(true);setError("");const {error}=await supabase.rpc("submit_influencer_block_vote",{p_target_user_id:target});if(error)setError(error.message);else{setNotice("Your block decision has been submitted.");await load();}setBusy(false);};
+  const confirm=async()=>{if(!state?.decision?.id||busy)return;if(!window.confirm("Confirm the Influencers’ agreed blocking decision?"))return;setBusy(true);const {error}=await supabase.rpc("production_confirm_influencer_block",{p_decision_id:state.decision.id});if(error)setError(error.message);else{setNotice("The Influencers’ decision has been confirmed by Production.");await load();}setBusy(false);};
+  const influencers=state?.influencers||[];
+  return <div className="page narrow-page"><div className="eyebrow">THE CIRCLE · PRIVATE ROOM</div><h1 className="hero-title">Influencers’ Room</h1><p className="hero-subtitle">A private space for the current Influencers to discuss their blocking decision.</p>
+    {error&&<div className="rating-alert error">{error}</div>}{notice&&<div className="rating-success">{notice}</div>}
+    {!state?.available || (!isProduction && !state?.is_influencer) ? <section className="panel circle-ratings-card"><h2>{state?.available ? "Influencers only" : "The room is closed"}</h2><p>{state?.available ? "This private room is only visible to the two current Influencers." : "The Influencers’ Room opens once the ratings results have been published."}</p></section> : <>
+      <section className="panel circle-ratings-card"><div className="rating-heading"><h2>{isProduction?"Production · Room monitoring":"Current Influencers"}</h2><span className="rating-status published">PRIVATE</span></div><div className="influencer-result-grid">{influencers.map((p,i)=><div className="influencer-result" key={p.user_id}><Crown/><span>INFLUENCER {i+1}</span><strong>{p.profile_name}</strong></div>)}</div>
+      <div className="influencer-room-messages">{messages.map(m=><article className="message contestant-message" key={m.id}><div className="message-meta"><strong>{m.profile_name}</strong><time>{new Date(m.created_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</time></div><p>{m.content}</p></article>)}{!messages.length&&<div className="empty-state"><strong>No messages yet</strong><span>Start the discussion.</span></div>}</div>
+      {!isProduction&&state.is_influencer&&<div className="composer influencer-room-composer"><input value={draft} maxLength={1000} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>e.key==="Enter"&&send()} placeholder="Discuss your decision..."/><button className="send-button" onClick={send} disabled={!draft.trim()||busy}><Send size={17}/></button></div>}
+      {isProduction&&<div className="influencer-production-review"><h3>Blocking decision</h3>{state.decision?<><p>Agreed target: <strong>{state.decision.target_profile_name||"Contestant"}</strong></p><p>Status: <strong>{state.decision.status}</strong></p>{state.decision.status==="pending_confirmation"&&<button className="primary-button" disabled={busy} onClick={confirm}>Confirm blocking decision</button>}</>:<p>The Influencers have not agreed on a blocking decision yet.</p>}</div>}
+      {!isProduction&&state.is_influencer&&<div className="influencer-block-vote"><h3>Agree on who to block</h3><p>Both Influencers must select the same contestant. Production will then review and confirm the decision.</p><select value={target} onChange={e=>setTarget(e.target.value)}><option value="">Choose a contestant...</option>{(state.eligible_targets||[]).map(p=><option key={p.user_id} value={p.user_id}>{p.profile_name}</option>)}</select><button className="primary-button" disabled={!target||busy||state.decision?.status==="pending_confirmation"||state.decision?.status==="confirmed"} onClick={vote}>BLOCK</button></div>}
+      </section></>}
+  </div>;
+}
+
 
 function CirclePage({ lobby, loading, error, setActiveTab, feedPosts, feedLoading, feedError, onFeedPost, onDeleteFeedPost }) {
   const [search, setSearch] = useState("");
@@ -1406,7 +1457,7 @@ const [showLogin, setShowLogin] = useState(false);
   setUserRole(role);
 
   if (role === "production") {
-    setActiveTab("production");
+    setActiveTab("circle");
   } else if (role === "contestant") {
     setActiveTab("circle");
   } else {
@@ -1579,6 +1630,12 @@ const page = useMemo(() => {
     case "rules":
       return <RulesPage />;
 
+    case "rankings":
+      return (isContestant || isProduction) ? <RankingsPage isProduction={isProduction} /> : null;
+
+    case "influencers":
+      return (isContestant || isProduction) ? <InfluencersRoom isProduction={isProduction} /> : null;
+
     case "production":
       return isProduction ? (
         <ProductionPage
@@ -1595,6 +1652,7 @@ const page = useMemo(() => {
       ) : null;
 
     default:
+      if (isProduction) return <ProductionCircleHome feedPosts={feedPosts} feedLoading={feedLoading} feedError={feedError} onFeedPost={createProductionFeedPost} onDeleteFeedPost={deleteCircleFeedPost} />;
       return isContestant
         ? <CirclePage lobby={circleLobby} loading={lobbyLoading} error={lobbyError} setActiveTab={setActiveTab} feedPosts={feedPosts} feedLoading={feedLoading} feedError={feedError} onFeedPost={createContestantFeedPost} onDeleteFeedPost={deleteCircleFeedPost} />
         : <CirclePage lobby={null} loading={false} error="" setActiveTab={setActiveTab} feedPosts={[]} feedLoading={false} feedError="" onFeedPost={createContestantFeedPost} onDeleteFeedPost={deleteCircleFeedPost} />;
