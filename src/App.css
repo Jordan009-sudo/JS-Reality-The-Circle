@@ -556,3 +556,29 @@ h1{font-size:clamp(34px,4vw,58px);line-height:1.05;letter-spacing:-1.7px;margin:
  .circle-production-announcement .section-heading p{font-size:11px}
  .influencer-room-messages{max-height:360px}
 }
+
+.player-status.blocked {
+  color: #ff6b6b;
+  border-color: #7f1d1d;
+  background: rgba(239, 68, 68, 0.12);
+}
+
+/* Individual Production account profile */
+.production-identity{margin:24px 0 28px;padding:22px;border:1px solid #34465f;background:linear-gradient(135deg,rgba(25,37,58,.96),rgba(13,21,35,.98))}
+.production-identity-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:20px}
+.production-identity-heading h2{margin:0 0 7px;font-size:21px;color:#f0f4fb}
+.production-identity-heading p{margin:0;color:#91a3ba;font-size:13px}
+.production-identity-heading .eyebrow{margin-bottom:8px}
+.production-identity-heading .production-tag{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.production-identity-body{display:flex;align-items:center;gap:22px}
+.production-identity-avatar{width:104px;height:104px;flex:0 0 104px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#243650;border:3px solid #9b7bd0;color:#f2eaff;font-size:40px;font-weight:800}
+.production-identity-avatar img{width:100%;height:100%;object-fit:cover}
+.production-identity-fields{flex:1;min-width:0;display:flex;flex-direction:column;gap:9px}
+.production-identity-fields>label:not(.production-upload-button){font-size:12px;color:#b8c6d8;font-weight:700}
+.production-name-edit{display:flex;gap:9px;max-width:520px}
+.production-name-edit input{flex:1;min-width:0;background:#080f1b;border:1px solid #34445b;border-radius:9px;padding:11px 13px;color:#edf3fc;font:inherit}
+.production-name-edit .primary-button{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.production-identity-fields small{font-size:11px;color:#8294aa}
+.production-upload-button{display:inline-flex;align-items:center;gap:8px;width:max-content;max-width:100%;margin-top:5px;padding:10px 13px;border:1px solid #52627b;border-radius:9px;color:#e6d8ff;background:#25213a;font-size:12px;font-weight:700;cursor:pointer}
+.production-upload-button input{display:none}
+@media(max-width:600px){.production-identity{padding:16px}.production-identity-heading{flex-direction:column}.production-identity-body{align-items:flex-start;gap:14px}.production-identity-avatar{width:76px;height:76px;flex-basis:76px;font-size:30px}.production-name-edit{flex-direction:column}.production-name-edit .primary-button{justify-content:center}.production-upload-button{font-size:11px}}

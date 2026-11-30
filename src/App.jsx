@@ -95,10 +95,11 @@ function ChatPage({ isProduction, session }) {
       </section></div>{error&&<div className="contestant-notice error chat-error">{error}</div>}</div>;
 }
 
-function CircleFeed({ posts, loading, error, onPost, onDelete, isProduction = false }) {
+function CircleFeed({ posts, loading, error, onPost, onDelete, onReact, isProduction = false, canPost = false }) {
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
+  const [reactionBusy, setReactionBusy] = useState(null);
 
   const publish = async () => {
     const content = draft.trim();
@@ -111,10 +112,20 @@ function CircleFeed({ posts, loading, error, onPost, onDelete, isProduction = fa
     setBusy(false);
   };
 
+  const react = async (postId, reaction) => {
+    if (!onReact || reactionBusy) return;
+    setReactionBusy(`${postId}-${reaction}`);
+    setNotice("");
+    const result = await onReact(postId, reaction);
+    if (result?.error) setNotice(result.error);
+    setReactionBusy(null);
+  };
+
   return (
     <section className="circle-feed-section">
+      <style>{`.feed-reactions{display:flex;align-items:center;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid var(--border,rgba(255,255,255,.12))}.feed-reaction-button{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border:1px solid var(--border,rgba(255,255,255,.18));border-radius:999px;background:transparent;color:inherit;cursor:pointer;font:inherit}.feed-reaction-button.selected{border-color:var(--accent,#8b7cff);background:rgba(139,124,255,.14)}.feed-reaction-button:disabled{cursor:not-allowed;opacity:.65}`}</style>
       <div className="section-heading"><div><div className="eyebrow">THE CIRCLE · SOCIAL FEED</div><h2>{isProduction ? "Circle Feed moderation" : "The Circle Feed"}</h2></div><span className="count-pill">{posts.length} posts</span></div>
-      {!isProduction && <div className="feed-composer panel">
+      {canPost && !isProduction && <div className="feed-composer panel">
         <label htmlFor="circle-feed-draft">Share something with the Circle</label>
         <textarea id="circle-feed-draft" value={draft} maxLength={500} onChange={(e) => setDraft(e.target.value)} placeholder="What's on your mind?" rows={3} />
         <div className="feed-compose-footer"><small>{draft.length}/500 characters</small><button className="primary-button" onClick={publish} disabled={!draft.trim() || busy}><Send size={16} />{busy ? "Posting..." : "Post to the Circle"}</button></div>
@@ -131,6 +142,26 @@ function CircleFeed({ posts, loading, error, onPost, onDelete, isProduction = fa
               {(isProduction || post.is_mine) && <button className="icon-button danger-button" onClick={() => onDelete(post.id)} aria-label="Delete post"><Trash2 size={17} /></button>}
             </div>
             <p className="feed-post-content">{post.content}</p>
+            <div className="feed-reactions" aria-label="Post reactions">
+              <button
+                type="button"
+                className={`feed-reaction-button ${post.my_reaction === "like" ? "selected" : ""}`}
+                onClick={() => react(post.id, "like")}
+                disabled={!onReact || Boolean(reactionBusy)}
+                aria-pressed={post.my_reaction === "like"}
+              >
+                👍 <span>{Number(post.likes || 0)}</span>
+              </button>
+              <button
+                type="button"
+                className={`feed-reaction-button ${post.my_reaction === "dislike" ? "selected" : ""}`}
+                onClick={() => react(post.id, "dislike")}
+                disabled={!onReact || Boolean(reactionBusy)}
+                aria-pressed={post.my_reaction === "dislike"}
+              >
+                👎 <span>{Number(post.dislikes || 0)}</span>
+              </button>
+            </div>
           </article>
         ))}</div>
       )}
@@ -182,7 +213,7 @@ function CircleRatings() {
   return <section className="panel circle-ratings-card"><div className="rating-heading"><div><div className="eyebrow">THE CIRCLE · ROUND {state.round?.round_number || "—"}</div><h2>Your Influencers</h2></div><span className="rating-status published">RESULTS REVEALED</span></div><p>The Circle has spoken. These two contestants received the highest average ratings and are this round's Influencers.</p><div className="influencer-result-grid">{(state.influencers || []).map((p,i)=><div className="influencer-result" key={p.user_id}><Crown size={24}/><span>INFLUENCER {i+1}</span><strong>{p.profile_name}</strong><small>{Number(p.average_rating).toFixed(2)} average rating</small></div>)}</div></section>;
 }
 
-function ProductionCircleHome({ feedPosts, feedLoading, feedError, onFeedPost, onDeleteFeedPost }) {
+function ProductionCircleHome({ feedPosts, feedLoading, feedError, onFeedPost, onDeleteFeedPost, onReactFeedPost }) {
   const [announcement, setAnnouncement] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -203,7 +234,7 @@ function ProductionCircleHome({ feedPosts, feedLoading, feedError, onFeedPost, o
       <div className="compose-actions"><small>{announcement.length}/1000</small><button className="primary-button" onClick={publish} disabled={!announcement.trim()||busy}><Send size={16}/>{busy?"Publishing...":"Publish message"}</button></div>
       {notice && <div className={notice.includes("published")?"rating-success":"rating-alert error"}>{notice}</div>}
     </section>
-    <CircleFeed posts={feedPosts} loading={feedLoading} error={feedError} onPost={async()=>({error:"Only Production announcements can be published here."})} onDelete={onDeleteFeedPost} isProduction />
+    <CircleFeed posts={feedPosts} loading={feedLoading} error={feedError} onPost={async()=>({error:"Only Production announcements can be published here."})} onDelete={onDeleteFeedPost} onReact={onReactFeedPost} isProduction />
   </div>;
 }
 
@@ -233,7 +264,7 @@ function InfluencersRoom({ isProduction }) {
 }
 
 
-function CirclePage({ lobby, loading, error, setActiveTab, feedPosts, feedLoading, feedError, onFeedPost, onDeleteFeedPost }) {
+ function CirclePage({ lobby, loading, error, isSpectator, setActiveTab, feedPosts, feedLoading, feedError, onFeedPost, onDeleteFeedPost, onReactFeedPost }) {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
 
@@ -259,7 +290,7 @@ function CirclePage({ lobby, loading, error, setActiveTab, feedPosts, feedLoadin
     );
   }
 
-  if (!lobby.in_cast) {
+  if (!lobby.in_cast && !isSpectator) {
     return (
       <div className="page narrow-page">
         <div className="eyebrow">JS REALITY · SEASON 03</div>
@@ -281,33 +312,31 @@ function CirclePage({ lobby, loading, error, setActiveTab, feedPosts, feedLoadin
       <div className="eyebrow">JS REALITY · SEASON 03</div>
       <h1 className="hero-title">The Circle</h1>
       <p className="hero-subtitle">Welcome to your Circle, {ownProfile?.name || "Contestant"}.</p>
-      <div className="season-status"><span /> SEASON 3 · LIVE</div>
-      <section className="welcome-card">
-        <Sparkles size={35} />
-        <div><h2>Your Circle is open.</h2><p>Get to know the other contestants, build connections and make every conversation count.</p><button className="primary-button" onClick={() => setActiveTab("profile")}>View my Circle profile <span>→</span></button></div>
-      </section>
-      <CircleRatings />
-      <CircleFeed posts={feedPosts} loading={feedLoading} error={feedError} onPost={onFeedPost} onDelete={onDeleteFeedPost} />
-      <div className="stats-grid">
-        <Stat icon={Users} number={String(players.length)} label="Contestants in the Circle" />
-        <Stat icon={Radio} number="LIVE" label="Season status" />
-        <Stat icon={Sparkles} number="03" label="Season" />
-        <Stat icon={Megaphone} number="—" label="Production updates" />
-      </div>
+      
       <div className="section-divider" />
       <div className="section-heading"><h2>Meet your Circle</h2><span className="count-pill">{players.length} contestants</span></div>
       <div className="player-tools">
-        <div className="search-box"><Search size={18} /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Find a contestant..." /></div>
-        <select value={filter} onChange={(e) => setFilter(e.target.value)}><option value="all">Everyone</option><option value="me">My profile</option><option value="others">Other contestants</option></select>
+        
       </div>
       <div className="player-grid">
         {filtered.map((player, index) => <article className={`player-card panel ${player.is_me ? "my-circle-card" : ""}`} key={player.id || player.name}>
           <div className={`player-cover cover-${["blue", "purple", "pink", "orange", "green", "teal"][index % 6]}`}><Avatar player={player} size="large" /></div>
-          <div className="player-card-body"><div className="player-card-name"><h3>{player.name}</h3>{player.is_me && <span className="my-profile-label">YOU</span>}</div><p className="player-bio">{player.bio || "No Circle bio added yet."}</p><span className="player-status">IN THE CIRCLE</span></div>
+          <div className="player-card-body"><div className="player-card-name"><h3>{player.name}</h3>{player.is_me && <span className="my-profile-label">YOU</span>}</div><p className="player-bio">{player.bio || "No Circle bio added yet."}</p><span className={`player-status ${player.is_blocked ? "blocked" : ""}`}>
+  {player.is_blocked ? "BLOCKED" : "IN THE CIRCLE"}
+</span></div>
         </article>)}
       </div>
       {filtered.length === 0 && <div className="empty-state"><strong>No contestants found</strong><span>Try another name or filter.</span></div>}
-    </div>
+    <CircleFeed
+  posts={feedPosts}
+  loading={feedLoading}
+  error={feedError}
+  onPost={onFeedPost}
+  onDelete={onDeleteFeedPost}
+  onReact={onReactFeedPost}
+  canPost={Boolean(ownProfile)}
+/>
+</div>
   );
 }
 
@@ -483,7 +512,113 @@ function ProductionSeasonReset({ onResetComplete }) {
   </section>;
 }
 
-function ProductionPage({ onProductionFeedPost, feedPosts, feedLoading, feedError, onDeleteFeedPost }) {
+function ProductionIdentity() {
+  const [profile, setProfile] = useState(null);
+  const [displayName, setDisplayName] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+  const [sessionUserId, setSessionUserId] = useState(null);
+
+  useEffect(() => {
+    let alive = true;
+    const load = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!alive) return;
+      if (!user) { setError("Please sign in again to manage your Production profile."); setLoading(false); return; }
+      setSessionUserId(user.id);
+      const { data, error } = await supabase
+        .from("profiles")
+        .select("id, username, display_name, avatar_url, role")
+        .eq("id", user.id)
+        .maybeSingle();
+      if (!alive) return;
+      if (error) setError(error.message);
+      else if (!data || data.role !== "production") setError("Your Production profile could not be found.");
+      else { setProfile(data); setDisplayName(data.display_name || data.username || ""); }
+      setLoading(false);
+    };
+    load();
+    return () => { alive = false; };
+  }, []);
+
+  const saveName = async () => {
+    const cleanName = displayName.trim();
+    if (!cleanName || !sessionUserId || busy) return;
+    setBusy(true); setError(""); setNotice("");
+    const { data, error } = await supabase
+      .from("profiles")
+      .update({ display_name: cleanName })
+      .eq("id", sessionUserId)
+      .eq("role", "production")
+      .select("id, username, display_name, avatar_url, role")
+      .maybeSingle();
+    if (error) setError(error.message);
+    else if (!data) setError("Your profile wasn't updated. Please check your Production permissions.");
+    else { setProfile(data); setNotice("Your Production name has been saved."); }
+    setBusy(false);
+  };
+
+  const uploadPhoto = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file || !sessionUserId || busy) return;
+    if (!file.type.startsWith("image/")) { setError("Please choose an image file."); return; }
+    if (file.size > 5 * 1024 * 1024) { setError("Please choose an image smaller than 5 MB."); return; }
+    setBusy(true); setError(""); setNotice("");
+    const extension = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+    const path = `${sessionUserId}/profile.${extension}`;
+    const { error: uploadError } = await supabase.storage
+      .from("production-avatars")
+      .upload(path, file, { upsert: true, contentType: file.type, cacheControl: "3600" });
+    if (uploadError) {
+      setError(uploadError.message);
+      setBusy(false);
+      return;
+    }
+    const { data: publicData } = supabase.storage.from("production-avatars").getPublicUrl(path);
+    const avatarUrl = `${publicData.publicUrl}?v=${Date.now()}`;
+    const { data, error } = await supabase
+      .from("profiles")
+      .update({ avatar_url: avatarUrl })
+      .eq("id", sessionUserId)
+      .eq("role", "production")
+      .select("id, username, display_name, avatar_url, role")
+      .maybeSingle();
+    if (error) setError(error.message);
+    else if (!data) setError("The photo uploaded, but your profile couldn't be updated.");
+    else { setProfile(data); setNotice("Your Production photo has been updated."); }
+    setBusy(false);
+  };
+
+  if (loading) return <section className="production-identity panel"><strong>Loading your Production profile...</strong></section>;
+
+  return (
+    <section className="production-identity panel">
+      <div className="production-identity-heading">
+        <div><div className="eyebrow">YOUR ACCOUNT</div><h2>Production profile</h2><p>Your name and photo appear as your Production identity.</p></div>
+        <span className="production-tag"><ShieldCheck size={13}/> PRODUCTION</span>
+      </div>
+      <div className="production-identity-body">
+        <div className="production-identity-avatar">
+          {profile?.avatar_url ? <img src={profile.avatar_url} alt={`${profile.display_name || profile.username} profile`} /> : <span>{(profile?.display_name || profile?.username || "P").slice(0,1).toUpperCase()}</span>}
+        </div>
+        <div className="production-identity-fields">
+          <label htmlFor="production-display-name">Display name</label>
+          <div className="production-name-edit"><input id="production-display-name" value={displayName} maxLength={40} onChange={e=>setDisplayName(e.target.value)} /><button className="primary-button" onClick={saveName} disabled={busy || !displayName.trim() || displayName.trim() === profile?.display_name}><Save size={15}/> Save name</button></div>
+          <small>Login username: {profile?.username || "—"}</small>
+          <label className="production-upload-button"><ImageIcon size={16}/>{busy ? "Please wait..." : "Upload / change profile photo"}<input type="file" accept="image/*" onChange={uploadPhoto} disabled={busy} /></label>
+          <small>JPG, PNG or WEBP · Maximum 5 MB</small>
+        </div>
+      </div>
+      {error && <div className="rating-alert error">{error}</div>}
+      {notice && <div className="rating-success">{notice}</div>}
+    </section>
+  );
+}
+
+function ProductionPage({ onProductionFeedPost, feedPosts, feedLoading, feedError, onDeleteFeedPost, onReactFeedPost }) {
   const [announcement, setAnnouncement] = useState("");
   const [notice, setNotice] = useState("");
   const [noticeType, setNoticeType] = useState("success");
@@ -862,6 +997,8 @@ function ProductionPage({ onProductionFeedPost, feedPosts, feedLoading, feedErro
       <p className="hero-subtitle">
         Manage the Circle from behind the scenes.
       </p>
+
+      <ProductionIdentity />
 
       <div className="production-warning">
         <ShieldCheck size={20} />
@@ -1317,6 +1454,7 @@ function ProductionPage({ onProductionFeedPost, feedPosts, feedLoading, feedErro
         error={feedError}
         onPost={async () => ({ error: "Use the Production announcement composer above to publish." })}
         onDelete={onDeleteFeedPost}
+        onReact={onReactFeedPost}
         isProduction
       />
 
@@ -1351,32 +1489,59 @@ const [userRole, setUserRole] = useState(null);
 const [roleLoading, setRoleLoading] = useState(false);
 const [showLogin, setShowLogin] = useState(false);
 
-  useEffect(() => {
-    let mounted = true;
+useEffect(() => {
+  let mounted = true;
 
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (mounted) {
-        setSession(session);
-        setAuthLoading(false);
-      }
-    });
+  const {
+    data: { subscription },
+  } = supabase.auth.onAuthStateChange((_event, session) => {
+    if (!mounted) return;
 
-    const {
-  data: { subscription },
-} = supabase.auth.onAuthStateChange((_event, session) => {
-  setSession(session);
-  setAuthLoading(false);
+    setSession(session);
+    setAuthLoading(false);
 
-  if (session) {
-    setShowLogin(false);
-  }
-});
+    if (session) {
+      setShowLogin(false);
+    }
+  });
 
-    return () => {
-      mounted = false;
-      subscription.unsubscribe();
-    };
-  }, []);
+  const initialiseAuth = async () => {
+    const { data: { session }, error } = await supabase.auth.getSession();
+
+    if (error) {
+      console.error("Could not retrieve session:", error);
+    }
+
+    if (!mounted) return;
+
+    if (session) {
+      setSession(session);
+      setAuthLoading(false);
+      return;
+    }
+
+    const { data, error: signInError } =
+      await supabase.auth.signInAnonymously();
+
+    if (signInError) {
+      console.error("Anonymous sign-in failed:", signInError.message);
+      setAuthLoading(false);
+      return;
+    }
+
+    if (mounted) {
+      setSession(data.session);
+      setAuthLoading(false);
+    }
+  };
+
+  initialiseAuth();
+
+  return () => {
+    mounted = false;
+    subscription.unsubscribe();
+  };
+}, []);
   useEffect(() => {
   let mounted = true;
 
@@ -1400,7 +1565,7 @@ const [showLogin, setShowLogin] = useState(false);
     if (error) {
   console.error("Could not load user role:", error);
   setUserRole(null);
-  setActiveTab("chats");
+  setActiveTab("circle");
 } else {
   const role = data?.role ?? null;
 
@@ -1411,7 +1576,7 @@ const [showLogin, setShowLogin] = useState(false);
   } else if (role === "contestant") {
     setActiveTab("circle");
   } else {
-    setActiveTab("chats");
+    setActiveTab("circle");
   }
 }
 
@@ -1470,15 +1635,17 @@ const isSpectator = !isProduction && !isContestant;
   useEffect(() => {
     let mounted = true;
     const loadCircleLobby = async () => {
-      if (!isContestant || !session?.user?.id) {
-        setCircleLobby(null);
-        setLobbyLoading(false);
-        setLobbyError("");
-        return;
-      }
+      if (isProduction || !session?.user?.id) {
+  setCircleLobby(null);
+  setLobbyLoading(false);
+  setLobbyError("");
+  return;
+}
       setLobbyLoading(true);
       setLobbyError("");
-      const { data, error } = await supabase.rpc("get_circle_lobby");
+      const { data, error } = await supabase.rpc(
+  isContestant ? "get_circle_lobby" : "get_public_circle_lobby"
+);
       if (!mounted) return;
       if (error) {
         console.error("Could not load Circle lobby:", error);
@@ -1491,18 +1658,18 @@ const isSpectator = !isProduction && !isContestant;
     };
     loadCircleLobby();
     return () => { mounted = false; };
-  }, [isContestant, session?.user?.id]);
+  }, [isContestant, isProduction, session?.user?.id]);
 
   const [feedPosts, setFeedPosts] = useState([]);
   const [feedLoading, setFeedLoading] = useState(false);
   const [feedError, setFeedError] = useState("");
 
   const loadCircleFeed = async () => {
-    if ((!isContestant && !isProduction) || !session?.user?.id) {
-      setFeedPosts([]);
-      setFeedLoading(false);
-      return;
-    }
+  if (!session?.user?.id) {
+    setFeedPosts([]);
+    setFeedLoading(false);
+    return;
+  }
     setFeedLoading(true);
     setFeedError("");
     const { data, error } = isProduction
@@ -1530,6 +1697,21 @@ const isSpectator = !isProduction && !isContestant;
   const createProductionFeedPost = async (content) => {
     const { data, error } = await supabase.rpc("production_create_circle_feed_post", { p_content: content });
     if (error) return { error: error.message || "Could not publish the announcement." };
+    await loadCircleFeed();
+    return { ok: true, data };
+  };
+
+  const reactToCircleFeedPost = async (postId, reaction) => {
+    const { data, error } = await supabase.rpc("toggle_circle_feed_reaction", {
+      p_post_id: postId,
+      p_reaction: reaction
+    });
+
+    if (error) {
+      console.error("Could not react to post:", error);
+      return { error: error.message || "Could not react to this post." };
+    }
+
     await loadCircleFeed();
     return { ok: true, data };
   };
@@ -1589,14 +1771,15 @@ const page = useMemo(() => {
           feedLoading={feedLoading}
           feedError={feedError}
           onDeleteFeedPost={deleteCircleFeedPost}
+          onReactFeedPost={reactToCircleFeedPost}
         />
       ) : null;
 
     default:
-      if (isProduction) return <ProductionCircleHome feedPosts={feedPosts} feedLoading={feedLoading} feedError={feedError} onFeedPost={createProductionFeedPost} onDeleteFeedPost={deleteCircleFeedPost} />;
+      if (isProduction) return <ProductionCircleHome feedPosts={feedPosts} feedLoading={feedLoading} feedError={feedError} onFeedPost={createProductionFeedPost} onDeleteFeedPost={deleteCircleFeedPost} onReactFeedPost={reactToCircleFeedPost} />;
       return isContestant
-        ? <CirclePage lobby={circleLobby} loading={lobbyLoading} error={lobbyError} setActiveTab={setActiveTab} feedPosts={feedPosts} feedLoading={feedLoading} feedError={feedError} onFeedPost={createContestantFeedPost} onDeleteFeedPost={deleteCircleFeedPost} />
-        : <CirclePage lobby={null} loading={false} error="" setActiveTab={setActiveTab} feedPosts={[]} feedLoading={false} feedError="" onFeedPost={createContestantFeedPost} onDeleteFeedPost={deleteCircleFeedPost} />;
+        ? <CirclePage lobby={circleLobby} loading={lobbyLoading} error={lobbyError} setActiveTab={setActiveTab} feedPosts={feedPosts} feedLoading={feedLoading} feedError={feedError} onFeedPost={createContestantFeedPost} onDeleteFeedPost={deleteCircleFeedPost} onReactFeedPost={reactToCircleFeedPost} />
+        : <CirclePage isSpectator={isSpectator} lobby={circleLobby} loading={lobbyLoading} error={lobbyError} setActiveTab={setActiveTab} feedPosts={feedPosts} feedLoading={feedLoading} feedError={feedError} onFeedPost={createContestantFeedPost} onDeleteFeedPost={deleteCircleFeedPost} onReactFeedPost={reactToCircleFeedPost} />;
   }
 }, [
   activeTab,
@@ -1621,6 +1804,7 @@ const page = useMemo(() => {
     <header className="topbar">
       <div className="brand"><div className="brand-mark"><span /></div><div><strong>JS REALITY</strong><small>THE CIRCLE · SEASON 3</small></div></div>
       <div className="top-actions">
+          <div className="season-status"><span /> SEASON 3 · LIVE</div>
   {isSpectator && (
     <button
       className="primary-button"
@@ -1645,7 +1829,7 @@ const page = useMemo(() => {
       onClick={async () => {
         await supabase.auth.signOut();
         setShowLogin(false);
-        setActiveTab("chats");
+        setActiveTab("circle");
       }}
     >
       <LogOut size={22} />
