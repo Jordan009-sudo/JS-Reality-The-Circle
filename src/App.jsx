@@ -84,12 +84,12 @@ function ChatPage({ isProduction, session }) {
   };
   const remove=async id=>{const {error}=await supabase.rpc("delete_chat_message",{p_message_id:id});if(error)setError(error.message);else await loadMessages(activeConversation);};
   const active=conversations.find(c=>c.id===activeConversation);
-  return <div className="page chat-page"><div className="page-heading"><div><div className="eyebrow">THE CIRCLE · CONVERSATIONS</div><h1>Chats</h1><p>Real conversations, saved securely.</p></div></div>
+  return <div className="page chat-page"><div className="page-heading"><div></div></div>
     <div className={`chat-layout persistent-chat-layout ${mobileChatOpen?"mobile-chat-open":"mobile-chat-list"}`}><aside className="chat-sidebar panel"><div className="chat-sidebar-title"><strong>Messages</strong></div>
       {conversations.map(c=><button key={c.id} className={`chat-choice ${activeConversation===c.id?"active":""}`} onClick={()=>{setActiveConversation(c.id);setMobileChatOpen(true);}}><span className="chat-choice-icon">{c.kind==="group"?<Users size={19}/>:<MessageCircle size={19}/>}</span><span className="chat-choice-copy"><strong>{c.title}</strong><small>{c.kind==="private"?"Private conversation":"Season 3 contestants"}</small></span></button>)}
       <div className="sidebar-label">START A PRIVATE CHAT</div>{people.map(p=><button key={p.user_id} className="chat-choice" onClick={()=>openPrivate(p)}><Avatar player={{name:p.profile_name,avatar_url:p.avatar_url}} size="small"/><span className="chat-choice-copy"><strong>{p.profile_name}</strong><small>Message privately</small></span></button>)}</aside>
       <section className={`conversation panel ${mobileChatOpen?"mobile-conversation-visible":""}`}><header className="conversation-header"><button className="chat-back-button" onClick={()=>setMobileChatOpen(false)} aria-label="Back to conversations"><ArrowLeft size={21}/></button>{active?.kind==="private"?<Avatar player={{name:active.title,avatar_url:active.avatar_url||people.find(p=>p.profile_name===active.title)?.avatar_url}} size="small"/>:<div className="conversation-title-icon"><MessageCircle size={21}/></div>}<div className="conversation-title"><strong>{active?.title||"Conversations"}</strong><small>{active?.kind==="private"?"Private conversation":active?.kind==="group"?"Season 3 contestants":"Conversation"}</small></div><span className="live-pill"><span/> LIVE</span></header>
-        <div className="message-list">{loading?<div className="empty-state"><strong>Loading messages...</strong></div>:messages.map(m=><article key={m.id} className={`message ${m.is_production?"production-message":"contestant-message"}`}>{m.is_production?<div className="production-message-top"><span className="production-mark"><ShieldCheck size={15}/> JS REALITY</span><span className="production-tag">PRODUCTION</span><time>{new Date(m.created_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</time></div>:<div className="message-meta"><strong>{m.sender_name||"Contestant"}</strong><time>{new Date(m.created_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</time></div>}<p>{m.content}</p>{isProduction&&<button className="icon-button danger-button" onClick={()=>remove(m.id)} aria-label="Delete message"><Trash2 size={15}/></button>}</article>)}
+        <div className="message-list">{loading?<div className="empty-state"><strong>Loading messages...</strong></div>:messages.map(m=><article key={m.id} className={`message ${m.is_production?"production-message":"contestant-message"}`}>{m.is_production?<div className="production-message-top"><Avatar player={{name:m.sender_name||"JS REALITY",avatar_url:m.sender_avatar_url||m.author_avatar_url}} size="small"/><strong>{m.sender_name||m.author_name||"JS REALITY"}</strong><span className="production-tag">PRODUCTION</span><time>{new Date(m.created_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</time></div>:<div className="message-meta"><strong>{m.sender_name||"Contestant"}</strong><time>{new Date(m.created_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</time></div>}<p>{m.content}</p>{isProduction&&<button className="icon-button danger-button" onClick={()=>remove(m.id)} aria-label="Delete message"><Trash2 size={15}/></button>}</article>)}
         {!loading&&messages.length===0&&<div className="empty-state"><MessageCircle size={28}/><strong>No messages yet</strong><span>Start the conversation.</span></div>}</div>
         <footer className="composer-area"><div className="composer"><input value={draft} maxLength={1000} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>e.key==="Enter"&&send()} placeholder="Write a message..."/><button className="send-button" onClick={send} disabled={!draft.trim()||busy}><Send size={18}/></button></div><small className="chat-footnote">Messages are stored in Supabase. Production can review contestant conversations.</small></footer>
       </section></div>{error&&<div className="contestant-notice error chat-error">{error}</div>}</div>;
@@ -136,8 +136,10 @@ function CircleFeed({ posts, loading, error, onPost, onDelete, onReact, isProduc
         <div className="circle-feed-list">{posts.map((post) => (
           <article className={`feed-post panel ${post.is_production ? "feed-post-production" : ""}`} key={post.id}>
             <div className="feed-post-header">
-              {post.is_production ? <div className="feed-production-avatar"><ShieldCheck size={20} /></div> : <Avatar player={{ name: post.author_name, avatar_url: post.author_avatar_url }} size="small" />}
-              <div className="feed-post-author"><strong>{post.is_production ? "JS REALITY" : post.author_name}</strong><small>{post.is_production ? "OFFICIAL PRODUCTION ANNOUNCEMENT" : "THE CIRCLE"} · {new Date(post.created_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</small></div>
+              {post.is_production && !post.author_avatar_url
+                ? <div className="feed-production-avatar"><ShieldCheck size={20} /></div>
+                : <Avatar player={{ name: post.author_name || "JS REALITY", avatar_url: post.author_avatar_url }} size="small" />}
+              <div className="feed-post-author"><strong>{post.author_name || (post.is_production ? "JS REALITY" : "Contestant")}</strong><small>{post.is_production ? "PRODUCTION" : "THE CIRCLE"} · {new Date(post.created_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</small></div>
               {post.is_production && <span className="production-tag">PRODUCTION</span>}
               {(isProduction || post.is_mine) && <button className="icon-button danger-button" onClick={() => onDelete(post.id)} aria-label="Delete post"><Trash2 size={17} /></button>}
             </div>
@@ -213,7 +215,7 @@ function CircleRatings() {
   return <section className="panel circle-ratings-card"><div className="rating-heading"><div><div className="eyebrow">THE CIRCLE · ROUND {state.round?.round_number || "—"}</div><h2>Your Influencers</h2></div><span className="rating-status published">RESULTS REVEALED</span></div><p>The Circle has spoken. These two contestants received the highest average ratings and are this round's Influencers.</p><div className="influencer-result-grid">{(state.influencers || []).map((p,i)=><div className="influencer-result" key={p.user_id}><Crown size={24}/><span>INFLUENCER {i+1}</span><strong>{p.profile_name}</strong><small>{Number(p.average_rating).toFixed(2)} average rating</small></div>)}</div></section>;
 }
 
-function ProductionCircleHome({ feedPosts, feedLoading, feedError, onFeedPost, onDeleteFeedPost, onReactFeedPost }) {
+function ProductionCircleHome({ lobby, lobbyLoading, lobbyError, feedPosts, feedLoading, feedError, onFeedPost, onDeleteFeedPost, onReactFeedPost }) {
   const [announcement, setAnnouncement] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -225,9 +227,23 @@ function ProductionCircleHome({ feedPosts, feedLoading, feedError, onFeedPost, o
     else { setAnnouncement(""); setNotice("Official announcement published to the Circle Feed."); }
     setBusy(false);
   };
+  const players = Array.isArray(lobby?.players) ? lobby.players : [];
   return <div className="page">
     <div className="eyebrow">JS REALITY · SEASON 03</div><h1 className="hero-title">The Circle</h1>
-    <p className="hero-subtitle">Production view · Circle Feed and official announcements.</p>
+    <p className="hero-subtitle">Production view · Current Season 3 cast, Circle Feed and official announcements.</p>
+    <section className="panel circle-ratings-card production-cast-panel">
+      <div className="section-heading"><div><h2>Meet your Circle</h2><p>Current Season 3 contestants and their Circle profiles.</p></div><span className="count-pill">{players.length} contestants</span></div>
+      {lobbyLoading ? <div className="empty-state"><strong>Loading the current cast...</strong><span>Retrieving contestant profiles.</span></div>
+        : lobbyError ? <div className="rating-alert error">We couldn't load the current cast: {lobbyError}</div>
+        : !lobby?.is_live ? <div className="empty-state"><strong>Season 3 is not live</strong><span>The cast will appear here when the season is live.</span></div>
+        : players.length === 0 ? <div className="empty-state"><strong>No contestants returned</strong><span>The public Circle lobby did not return any player profiles.</span></div>
+        : <div className="player-grid production-player-grid">
+            {players.map((player, index) => <article className="player-card panel" key={player.id || player.user_id || player.name || index}>
+              <div className={`player-cover cover-${["blue", "purple", "pink", "orange", "green", "teal"][index % 6]}`}><Avatar player={player} size="large" /></div>
+              <div className="player-card-body"><div className="player-card-name"><h3>{player.name || player.profile_name || "Contestant"}</h3></div><p className="player-bio">{player.bio || "No Circle bio added yet."}</p><span className={`player-status ${player.is_blocked ? "blocked" : ""}`}>{player.is_blocked ? "BLOCKED" : "IN THE CIRCLE"}</span></div>
+            </article>)}
+          </div>}
+    </section>
     <section className="panel production-compose circle-production-announcement">
       <div className="section-heading"><div><h2>Post as Production</h2><p>Announcements are published directly to the live Circle Feed with distinctive Production styling.</p></div><span className="production-tag">OFFICIAL</span></div>
       <textarea value={announcement} onChange={e=>setAnnouncement(e.target.value)} maxLength={1000} rows={4} placeholder="Write an official Production message..."/>
@@ -311,7 +327,7 @@ function InfluencersRoom({ isProduction }) {
     <div className="page">
       <div className="eyebrow">JS REALITY · SEASON 03</div>
       <h1 className="hero-title">The Circle</h1>
-      <p className="hero-subtitle">Welcome to your Circle, {ownProfile?.name || "Contestant"}.</p>
+      <p className="hero-subtitle">{isSpectator ? "View the current Season 3 cast and their Circle profiles." : `Welcome to your Circle, ${ownProfile?.name || "Contestant"}.`}</p>
       
       <div className="section-divider" />
       <div className="section-heading"><h2>Meet your Circle</h2><span className="count-pill">{players.length} contestants</span></div>
@@ -1635,7 +1651,7 @@ const isSpectator = !isProduction && !isContestant;
   useEffect(() => {
     let mounted = true;
     const loadCircleLobby = async () => {
-      if (isProduction || !session?.user?.id) {
+      if (!session?.user?.id) {
   setCircleLobby(null);
   setLobbyLoading(false);
   setLobbyError("");
@@ -1712,7 +1728,24 @@ const isSpectator = !isProduction && !isContestant;
       return { error: error.message || "Could not react to this post." };
     }
 
-    await loadCircleFeed();
+    // The reaction RPC returns the refreshed totals and this user's selection.
+    // Apply them directly so Production can react even when its moderation feed
+    // response does not include the contestant-only reaction summary fields.
+    const reactionState = Array.isArray(data) ? data[0] : data;
+    if (reactionState && typeof reactionState === "object") {
+      setFeedPosts((current) => current.map((post) =>
+        String(post.id) === String(postId)
+          ? {
+              ...post,
+              likes: reactionState.likes ?? reactionState.like_count ?? post.likes ?? 0,
+              dislikes: reactionState.dislikes ?? reactionState.dislike_count ?? post.dislikes ?? 0,
+              my_reaction: reactionState.my_reaction ?? reactionState.reaction ?? null,
+            }
+          : post
+      ));
+    } else {
+      await loadCircleFeed();
+    }
     return { ok: true, data };
   };
 
@@ -1776,10 +1809,10 @@ const page = useMemo(() => {
       ) : null;
 
     default:
-      if (isProduction) return <ProductionCircleHome feedPosts={feedPosts} feedLoading={feedLoading} feedError={feedError} onFeedPost={createProductionFeedPost} onDeleteFeedPost={deleteCircleFeedPost} onReactFeedPost={reactToCircleFeedPost} />;
+      if (isProduction) return <ProductionCircleHome lobby={circleLobby} lobbyLoading={lobbyLoading} lobbyError={lobbyError} feedPosts={feedPosts} feedLoading={feedLoading} feedError={feedError} onFeedPost={createProductionFeedPost} onDeleteFeedPost={deleteCircleFeedPost} onReactFeedPost={reactToCircleFeedPost} />;
       return isContestant
         ? <CirclePage lobby={circleLobby} loading={lobbyLoading} error={lobbyError} setActiveTab={setActiveTab} feedPosts={feedPosts} feedLoading={feedLoading} feedError={feedError} onFeedPost={createContestantFeedPost} onDeleteFeedPost={deleteCircleFeedPost} onReactFeedPost={reactToCircleFeedPost} />
-        : <CirclePage isSpectator={isSpectator} lobby={circleLobby} loading={lobbyLoading} error={lobbyError} setActiveTab={setActiveTab} feedPosts={feedPosts} feedLoading={feedLoading} feedError={feedError} onFeedPost={createContestantFeedPost} onDeleteFeedPost={deleteCircleFeedPost} onReactFeedPost={reactToCircleFeedPost} />;
+        : <CirclePage isSpectator={isSpectator || isProduction} lobby={circleLobby} loading={lobbyLoading} error={lobbyError} setActiveTab={setActiveTab} feedPosts={feedPosts} feedLoading={feedLoading} feedError={feedError} onFeedPost={createContestantFeedPost} onDeleteFeedPost={deleteCircleFeedPost} onReactFeedPost={reactToCircleFeedPost} />;
   }
 }, [
   activeTab,
@@ -1804,7 +1837,7 @@ const page = useMemo(() => {
     <header className="topbar">
       <div className="brand"><div className="brand-mark"><span /></div><div><strong>JS REALITY</strong><small>THE CIRCLE · SEASON 3</small></div></div>
       <div className="top-actions">
-          <div className="season-status"><span /> SEASON 3 · LIVE</div>
+          <div className="header-season-status"><span /> SEASON 3 · LIVE</div>
   {isSpectator && (
     <button
       className="primary-button"
