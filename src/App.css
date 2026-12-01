@@ -3051,3 +3051,148 @@ h1 {
     font-size: 10px;
   }
 }
+
+/* Public Circle contestant profiles */
+.player-cover {
+  width: 100%;
+  border: 0;
+  text-align: inherit;
+  cursor: pointer;
+}
+.player-cover:focus-visible,
+.player-profile-link:focus-visible,
+.public-profile-gallery button:focus-visible,
+.profile-gallery-editor-item:focus-visible {
+  outline: 2px solid #9a8cff;
+  outline-offset: 3px;
+}
+.player-profile-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+.player-profile-link h3 { margin: 0; }
+.player-profile-link:disabled { cursor: default; }
+.circle-profile-page,
+.public-profile-page { width: min(100% - 32px, 900px); margin: 0 auto; }
+.public-profile-page { padding-top: 10px; }
+.text-back-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 0;
+  margin: 0 0 16px;
+  border: 0;
+  background: transparent;
+  color: #aebbd0;
+  font-weight: 700;
+}
+.text-back-button:hover { color: #fff; }
+.public-profile-card { overflow: hidden; padding: 0; margin: 22px 0; }
+.public-profile-banner {
+  min-height: 220px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  flex-direction: column;
+  padding: 22px 26px;
+  background: radial-gradient(ellipse at 20% 10%, rgba(109,132,255,.55), transparent 45%), linear-gradient(125deg,#182d55,#17203b 55%,#33204c);
+  background-position: center;
+  background-size: cover;
+}
+.public-profile-banner span {
+  padding: 7px 11px;
+  border: 1px solid rgba(255,255,255,.2);
+  border-radius: 999px;
+  background: rgba(5,8,17,.55);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+}
+.public-profile-intro {
+  display: flex;
+  align-items: flex-end;
+  gap: 22px;
+  padding: 0 28px 28px;
+}
+.public-profile-avatar {
+  width: 132px;
+  height: 132px;
+  flex: 0 0 132px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  margin-top: -54px;
+  border: 5px solid #111827;
+  border-radius: 50%;
+  background: linear-gradient(145deg,#526dba,#9b73c9);
+  color: white;
+  font-size: 42px;
+  font-weight: 800;
+}
+.public-profile-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.public-profile-intro h1,
+.public-profile-intro h2 { margin: 4px 0 6px; font-size: clamp(26px,4vw,38px); }
+.public-profile-intro p { margin: 0 0 8px; color: #c3ccdc; line-height: 1.6; white-space: pre-wrap; }
+.public-profile-intro small { color: #8796ad; }
+.public-profile-section { padding: 24px; margin: 18px 0; }
+.public-profile-section h2 { margin: 0 0 18px; font-size: 20px; }
+.public-profile-facts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px; }
+.public-profile-fact { min-width: 0; padding: 15px; border: 1px solid rgba(160,177,207,.13); border-radius: 12px; background: rgba(255,255,255,.025); }
+.public-profile-fact span { display: block; margin-bottom: 7px; color: #93a4bf; font-size: 11px; font-weight: 800; letter-spacing: .8px; text-transform: uppercase; }
+.public-profile-fact p { margin: 0; color: #edf3fc; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+.public-profile-gallery { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px; }
+.public-profile-gallery button { display: block; overflow: hidden; padding: 0; aspect-ratio: 1; border: 1px solid rgba(160,177,207,.18); border-radius: 12px; background: #101827; cursor: zoom-in; }
+.public-profile-gallery img { width: 100%; height: 100%; object-fit: cover; transition: transform .2s ease; }
+.public-profile-gallery button:hover img { transform: scale(1.04); }
+.public-profile-socials { display: flex; flex-wrap: wrap; gap: 10px; }
+.public-profile-socials a { padding: 9px 14px; border: 1px solid rgba(160,177,207,.2); border-radius: 999px; color: #dce5f6; text-decoration: none; }
+.public-profile-socials a:hover { border-color: #9585ff; background: rgba(149,133,255,.12); }
+.profile-lightbox { position: fixed; z-index: 10000; inset: 0; display: flex; align-items: center; justify-content: center; padding: 30px; background: rgba(0,0,0,.92); }
+.profile-lightbox img { max-width: min(100%,1200px); max-height: 88vh; object-fit: contain; border-radius: 10px; }
+.profile-lightbox button { position: absolute; top: 20px; right: 22px; display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid rgba(255,255,255,.3); border-radius: 50%; background: rgba(15,20,32,.8); color: white; }
+.public-profile-unavailable { padding-top: 22px; }
+.profile-upload-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; margin: 18px 0 8px; }
+.profile-upload-grid > div { display: grid; gap: 9px; }
+.profile-upload-button { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 44px; padding: 10px 14px; border: 1px dashed rgba(160,177,207,.35); border-radius: 10px; background: rgba(255,255,255,.035); color: #dbe5f5; cursor: pointer; font-weight: 700; }
+.profile-upload-button:hover { border-color: #9585ff; background: rgba(149,133,255,.1); }
+.profile-upload-button input { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; }
+.profile-editor-divider { margin: 25px 0 15px; padding-top: 19px; border-top: 1px solid rgba(160,177,207,.15); }
+.profile-editor-divider h3 { margin: 0 0 5px; font-size: 17px; }
+.profile-editor-divider p { margin: 0; color: #92a0b6; font-size: 13px; }
+.profile-editor-field { margin: 15px 0; }
+.profile-gallery-editor { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 10px; margin: 12px 0; }
+.profile-gallery-editor-item { position: relative; display: block; overflow: hidden; padding: 0; aspect-ratio: 1; border: 1px solid rgba(160,177,207,.2); border-radius: 10px; background: #111827; }
+.profile-gallery-editor-item img { width: 100%; height: 100%; object-fit: cover; }
+.profile-gallery-editor-item i { position: absolute; top: 5px; right: 5px; display: grid; place-items: center; width: 23px; height: 23px; border-radius: 50%; background: rgba(0,0,0,.78); color: white; font-size: 18px; font-style: normal; }
+@media (max-width: 640px) {
+  .circle-profile-page,.public-profile-page { width: min(100% - 22px,900px); }
+  .public-profile-banner { min-height: 155px; padding: 14px; }
+  .public-profile-intro { align-items: flex-start; flex-direction: column; gap: 10px; padding: 0 17px 20px; }
+  .public-profile-avatar { width: 104px; height: 104px; flex-basis: 104px; margin-top: -44px; font-size: 34px; }
+  .public-profile-intro h1,.public-profile-intro h2 { font-size: 27px; }
+  .public-profile-section { padding: 17px; }
+  .public-profile-facts { grid-template-columns: 1fr; gap: 10px; }
+  .public-profile-gallery { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+  .profile-upload-grid { grid-template-columns: 1fr; }
+  .profile-gallery-editor { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .profile-save-row { align-items: stretch; flex-direction: column; gap: 14px; }
+  .profile-save-row .primary-button { justify-content: center; }
+}
+
+/* Shared navigation to public contestant profiles */
+.profile-navigation-link { display:inline-flex; align-items:center; min-width:0; padding:0; border:0; background:transparent; color:inherit; font:inherit; text-align:inherit; text-decoration:none; cursor:pointer; }
+.profile-navigation-link:hover { color:#5bd8e8; }
+.profile-navigation-link:focus-visible { outline:2px solid #5bd8e8; outline-offset:3px; border-radius:5px; }
+.profile-avatar-navigation { flex:0 0 auto; border-radius:50%; }
+.profile-avatar-navigation .avatar { pointer-events:none; }
+.feed-author-name,.message-profile-name,.rating-profile-name,.chat-choice-profile-name { color:inherit; font-weight:700; text-align:left; }
+.feed-author-name:hover,.message-profile-name:hover,.rating-profile-name:hover,.chat-choice-profile-name:hover { color:#5bd8e8; }
+.chat-choice-profile-name { flex:1; min-width:0; display:flex; align-items:center; padding:0; border:0; background:transparent; cursor:pointer; }
+.chat-choice-profile-name .chat-choice-copy { min-width:0; }
+.chat-choice-message-action { display:inline-grid; place-items:center; padding:7px; border:1px solid rgba(160,177,207,.18); border-radius:8px; background:transparent; color:#9eacc2; }
+.chat-choice-message-action:hover { color:#5bd8e8; border-color:#5bd8e8; }
+.player-cover.profile-navigation-link { width:100%; }

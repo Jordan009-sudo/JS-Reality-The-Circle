@@ -29,6 +29,15 @@ function Avatar({ player, size = "normal" }) {
   );
 }
 
+function ProfileLink({ username, onOpenProfile, children, className = "", ariaLabel }) {
+  if (!username || !onOpenProfile) return <span className={className}>{children}</span>;
+  return <button type="button" className={`profile-navigation-link ${className}`} onClick={() => onOpenProfile(username)} aria-label={ariaLabel || `View ${username}'s profile`}>{children}</button>;
+}
+
+function ProfileAvatarLink({ username, onOpenProfile, player, size = "small" }) {
+  return <ProfileLink username={username} onOpenProfile={onOpenProfile} className="profile-avatar-navigation" ariaLabel={`View ${player?.name || username || "contestant"}'s profile`}><Avatar player={player} size={size} /></ProfileLink>;
+}
+
 function ProductionMessage({ message }) {
   return (
     <article className="message production-message">
@@ -55,7 +64,7 @@ function ContestantMessage({ message, player }) {
 }
 
 
-function ChatPage({ isProduction, session }) {
+function ChatPage({ isProduction, session, profileByUserId = {}, onOpenProfile }) {
   const [people,setPeople]=useState([]),[conversations,setConversations]=useState([]),[activeConversation,setActiveConversation]=useState(null),[messages,setMessages]=useState([]),[draft,setDraft]=useState(""),[loading,setLoading]=useState(true),[error,setError]=useState(""),[busy,setBusy]=useState(false),[mobileChatOpen,setMobileChatOpen]=useState(false);
   const loadConversations=async()=>{const {data,error}=await supabase.rpc("get_chat_conversations");if(error){setError(error.message);return;}const rows=Array.isArray(data)?data:[];setConversations(rows);setActiveConversation(old=>old&&rows.some(r=>r.id===old)?old:(rows.find(r=>r.kind==="group")?.id||rows[0]?.id||null));};
   const loadMessages=async(id=activeConversation, kind=null)=>{
@@ -87,15 +96,15 @@ function ChatPage({ isProduction, session }) {
   return <div className="page chat-page"><div className="page-heading"><div></div></div>
     <div className={`chat-layout persistent-chat-layout ${mobileChatOpen?"mobile-chat-open":"mobile-chat-list"}`}><aside className="chat-sidebar panel"><div className="chat-sidebar-title"><strong>Messages</strong></div>
       {conversations.map(c=><button key={c.id} className={`chat-choice ${activeConversation===c.id?"active":""}`} onClick={()=>{setActiveConversation(c.id);setMobileChatOpen(true);}}><span className="chat-choice-icon">{c.kind==="group"?<Users size={19}/>:<MessageCircle size={19}/>}</span><span className="chat-choice-copy"><strong>{c.title}</strong><small>{c.kind==="private"?"Private conversation":"Season 3 contestants"}</small></span></button>)}
-      <div className="sidebar-label">START A PRIVATE CHAT</div>{people.map(p=><button key={p.user_id} className="chat-choice" onClick={()=>openPrivate(p)}><Avatar player={{name:p.profile_name,avatar_url:p.avatar_url}} size="small"/><span className="chat-choice-copy"><strong>{p.profile_name}</strong><small>Message privately</small></span></button>)}</aside>
-      <section className={`conversation panel ${mobileChatOpen?"mobile-conversation-visible":""}`}><header className="conversation-header"><button className="chat-back-button" onClick={()=>setMobileChatOpen(false)} aria-label="Back to conversations"><ArrowLeft size={21}/></button>{active?.kind==="private"?<Avatar player={{name:active.title,avatar_url:active.avatar_url||people.find(p=>p.profile_name===active.title)?.avatar_url}} size="small"/>:<div className="conversation-title-icon"><MessageCircle size={21}/></div>}<div className="conversation-title"><strong>{active?.title||"Conversations"}</strong><small>{active?.kind==="private"?"Private conversation":active?.kind==="group"?"Season 3 contestants":"Conversation"}</small></div><span className="live-pill"><span/> LIVE</span></header>
-        <div className="message-list">{loading?<div className="empty-state"><strong>Loading messages...</strong></div>:messages.map(m=><article key={m.id} className={`message ${m.is_production?"production-message":"contestant-message"}`}>{m.is_production?<div className="production-message-top"><Avatar player={{name:m.sender_name||"JS REALITY",avatar_url:m.sender_avatar_url||m.author_avatar_url}} size="small"/><strong>{m.sender_name||m.author_name||"JS REALITY"}</strong><span className="production-tag">PRODUCTION</span><time>{new Date(m.created_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</time></div>:<div className="message-meta"><strong>{m.sender_name||"Contestant"}</strong><time>{new Date(m.created_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</time></div>}<p>{m.content}</p>{isProduction&&<button className="icon-button danger-button" onClick={()=>remove(m.id)} aria-label="Delete message"><Trash2 size={15}/></button>}</article>)}
+      <div className="sidebar-label">START A PRIVATE CHAT</div>{people.map(p=><div key={p.user_id} className="chat-choice"><ProfileAvatarLink username={p.username || profileByUserId[String(p.user_id)] || profileByUserId[`name:${String(p.profile_name || "").trim().toLowerCase()}`]} onOpenProfile={onOpenProfile} player={{name:p.profile_name,avatar_url:p.avatar_url}}/><button type="button" className="chat-choice-profile-name" onClick={()=>p.username || profileByUserId[String(p.user_id)] || profileByUserId[`name:${String(p.profile_name || "").trim().toLowerCase()}`] ? onOpenProfile?.(p.username || profileByUserId[String(p.user_id)] || profileByUserId[`name:${String(p.profile_name || "").trim().toLowerCase()}`]) : openPrivate(p)}><span className="chat-choice-copy"><strong>{p.profile_name}</strong><small>Message privately</small></span></button><button type="button" className="chat-choice-message-action" onClick={()=>openPrivate(p)} aria-label={`Message ${p.profile_name}`}><MessageCircle size={16}/></button></div>)}</aside>
+      <section className={`conversation panel ${mobileChatOpen?"mobile-conversation-visible":""}`}><header className="conversation-header"><button className="chat-back-button" onClick={()=>setMobileChatOpen(false)} aria-label="Back to conversations"><ArrowLeft size={21}/></button>{active?.kind==="private"?<ProfileAvatarLink username={active.username || active.other_username || profileByUserId[String(active.other_user_id || active.user_id)] || profileByUserId[`name:${String(active.title || "").trim().toLowerCase()}`]} onOpenProfile={onOpenProfile} player={{name:active.title,avatar_url:active.avatar_url||people.find(p=>p.profile_name===active.title)?.avatar_url}} size="small"/>:<div className="conversation-title-icon"><MessageCircle size={21}/></div>}<div className="conversation-title"><strong>{active?.kind==="private"?<ProfileLink username={active.username || active.other_username || profileByUserId[String(active.other_user_id || active.user_id)] || profileByUserId[`name:${String(active.title || "").trim().toLowerCase()}`]} onOpenProfile={onOpenProfile} className="message-profile-name">{active?.title||"Conversations"}</ProfileLink>:(active?.title||"Conversations")}</strong><small>{active?.kind==="private"?"Private conversation":active?.kind==="group"?"Season 3 contestants":"Conversation"}</small></div><span className="live-pill"><span/> LIVE</span></header>
+        <div className="message-list">{loading?<div className="empty-state"><strong>Loading messages...</strong></div>:messages.map(m=><article key={m.id} className={`message ${m.is_production?"production-message":"contestant-message"}`}>{m.is_production?<div className="production-message-top"><Avatar player={{name:m.sender_name||"JS REALITY",avatar_url:m.sender_avatar_url||m.author_avatar_url}} size="small"/><strong>{m.sender_name||m.author_name||"JS REALITY"}</strong><span className="production-tag">PRODUCTION</span><time>{new Date(m.created_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</time></div>:<div className="message-meta"><ProfileLink username={m.sender_username || profileByUserId[String(m.sender_user_id || m.user_id || m.author_user_id)] || profileByUserId[`name:${String(m.sender_name || "").trim().toLowerCase()}`]} onOpenProfile={onOpenProfile} className="message-profile-name">{m.sender_name||"Contestant"}</ProfileLink><time>{new Date(m.created_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</time></div>}<p>{m.content}</p>{isProduction&&<button className="icon-button danger-button" onClick={()=>remove(m.id)} aria-label="Delete message"><Trash2 size={15}/></button>}</article>)}
         {!loading&&messages.length===0&&<div className="empty-state"><MessageCircle size={28}/><strong>No messages yet</strong><span>Start the conversation.</span></div>}</div>
         <footer className="composer-area"><div className="composer"><input value={draft} maxLength={1000} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>e.key==="Enter"&&send()} placeholder="Write a message..."/><button className="send-button" onClick={send} disabled={!draft.trim()||busy}><Send size={18}/></button></div><small className="chat-footnote">Messages are stored in Supabase. Production can review contestant conversations.</small></footer>
       </section></div>{error&&<div className="contestant-notice error chat-error">{error}</div>}</div>;
 }
 
-function CircleFeed({ posts, loading, error, onPost, onDelete, onReact, isProduction = false, canPost = false }) {
+function CircleFeed({ posts, loading, error, onPost, onDelete, onReact, isProduction = false, canPost = false, onOpenProfile, profileByUserId = {} }) {
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -138,8 +147,8 @@ function CircleFeed({ posts, loading, error, onPost, onDelete, onReact, isProduc
             <div className="feed-post-header">
               {post.is_production && !post.author_avatar_url
                 ? <div className="feed-production-avatar"><ShieldCheck size={20} /></div>
-                : <Avatar player={{ name: post.author_name || "JS REALITY", avatar_url: post.author_avatar_url }} size="small" />}
-              <div className="feed-post-author"><strong>{post.author_name || (post.is_production ? "JS REALITY" : "Contestant")}</strong><small>{post.is_production ? "PRODUCTION" : "THE CIRCLE"} · {new Date(post.created_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</small></div>
+                : <ProfileAvatarLink username={post.author_username || profileByUserId[String(post.author_user_id || post.user_id || post.author_id)] || profileByUserId[`name:${String(post.author_name || "").trim().toLowerCase()}`]} onOpenProfile={onOpenProfile} player={{ name: post.author_name || "JS REALITY", avatar_url: post.author_avatar_url }} size="small" />}
+              <div className="feed-post-author"><ProfileLink username={post.author_username || profileByUserId[String(post.author_user_id || post.user_id || post.author_id)] || profileByUserId[`name:${String(post.author_name || "").trim().toLowerCase()}`]} onOpenProfile={onOpenProfile} className="feed-author-name">{post.author_name || (post.is_production ? "JS REALITY" : "Contestant")}</ProfileLink><small>{post.is_production ? "PRODUCTION" : "THE CIRCLE"} · {new Date(post.created_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</small></div>
               {post.is_production && <span className="production-tag">PRODUCTION</span>}
               {(isProduction || post.is_mine) && <button className="icon-button danger-button" onClick={() => onDelete(post.id)} aria-label="Delete post"><Trash2 size={17} /></button>}
             </div>
@@ -172,7 +181,7 @@ function CircleFeed({ posts, loading, error, onPost, onDelete, onReact, isProduc
 }
 
 
-function CircleRatings() {
+function CircleRatings({ profileByUserId = {}, onOpenProfile }) {
   const [state, setState] = useState(null);
   const [scores, setScores] = useState({});
   const [loading, setLoading] = useState(true);
@@ -211,12 +220,11 @@ function CircleRatings() {
   if (error && !state) return <section className="panel circle-ratings-card"><h2>Circle Ratings</h2><div className="rating-alert error">{error}</div></section>;
   if (!state || state.status === "none") return <section className="panel circle-ratings-card"><div className="rating-heading"><div><div className="eyebrow">THE CIRCLE · YOUR NEXT MOVE</div><h2>Ratings</h2></div><span className="rating-status">NOT OPEN</span></div><p>There isn't a ratings round open right now. Production will notify the Circle when it's time to rate.</p></section>;
   if (state.status === "open" && state.submitted) return <section className="panel circle-ratings-card"><div className="rating-heading"><div><div className="eyebrow">THE CIRCLE · RATINGS</div><h2>Your ratings are locked in</h2></div><span className="rating-status open">SUBMITTED</span></div><div className="rating-success">✓ Your ratings have been submitted successfully. Results will be revealed when Production closes the round.</div></section>;
-  if (state.status === "open") return <section className="panel circle-ratings-card"><div className="rating-heading"><div><div className="eyebrow">THE CIRCLE · ROUND {state.round.round_number}</div><h2>Rate your fellow Circle contestants</h2></div><span className="rating-status open">RATINGS OPEN</span></div><p>Give every other contestant a rating from 1 to 5 stars. Your ratings are private and cannot be changed after submission.</p><div className="rating-player-list">{(state.players || []).map(p => <div className="rating-player-row" key={p.user_id}><div className="rating-player-identity">{p.avatar_url ? <img src={p.avatar_url} alt=""/> : <span>{p.profile_name?.slice(0,1) || "?"}</span>}<strong>{p.profile_name}</strong></div><div className="rating-stars" aria-label={`Rating ${scores[p.user_id] || 3} out of 5`}>{[1,2,3,4,5].map(n => <button type="button" key={n} className={n <= (scores[p.user_id] || 3) ? "selected" : ""} onClick={() => setScores(old => ({...old,[p.user_id]:n}))} aria-label={`${n} stars`}>★</button>)}</div></div>)}</div>{error && <div className="rating-alert error">{error}</div>}{notice && <div className="rating-success">{notice}</div>}<div className="rating-submit-row"><small>Rate all {state.players?.length || 0} other contestants before submitting.</small><button className="primary-button" onClick={submit} disabled={busy || !state.players?.length}>{busy ? "Submitting..." : "Submit my ratings"}</button></div></section>;
-  return <section className="panel circle-ratings-card"><div className="rating-heading"><div><div className="eyebrow">THE CIRCLE · ROUND {state.round?.round_number || "—"}</div><h2>Your Influencers</h2></div><span className="rating-status published">RESULTS REVEALED</span></div><p>The Circle has spoken. These two contestants received the highest average ratings and are this round's Influencers.</p><div className="influencer-result-grid">{(state.influencers || []).map((p,i)=><div className="influencer-result" key={p.user_id}><Crown size={24}/><span>INFLUENCER {i+1}</span><strong>{p.profile_name}</strong><small>{Number(p.average_rating).toFixed(2)} average rating</small></div>)}</div></section>;
+  if (state.status === "open") return <section className="panel circle-ratings-card"><div className="rating-heading"><div><div className="eyebrow">THE CIRCLE · ROUND {state.round.round_number}</div><h2>Rate your fellow Circle contestants</h2></div><span className="rating-status open">RATINGS OPEN</span></div><p>Give every other contestant a rating from 1 to 5 stars. Your ratings are private and cannot be changed after submission.</p><div className="rating-player-list">{(state.players || []).map(p => <div className="rating-player-row" key={p.user_id}><div className="rating-player-identity"><ProfileAvatarLink username={p.username || profileByUserId[String(p.user_id)] || profileByUserId[`name:${String(p.profile_name || "").trim().toLowerCase()}`]} onOpenProfile={onOpenProfile} player={{name:p.profile_name,avatar_url:p.avatar_url}}/><ProfileLink username={p.username || profileByUserId[String(p.user_id)] || profileByUserId[`name:${String(p.profile_name || "").trim().toLowerCase()}`]} onOpenProfile={onOpenProfile} className="rating-profile-name">{p.profile_name}</ProfileLink></div><div className="rating-stars" aria-label={`Rating ${scores[p.user_id] || 3} out of 5`}>{[1,2,3,4,5].map(n => <button type="button" key={n} className={n <= (scores[p.user_id] || 3) ? "selected" : ""} onClick={() => setScores(old => ({...old,[p.user_id]:n}))} aria-label={`${n} stars`}>★</button>)}</div></div>)}</div>{error && <div className="rating-alert error">{error}</div>}{notice && <div className="rating-success">{notice}</div>}<div className="rating-submit-row"><small>Rate all {state.players?.length || 0} other contestants before submitting.</small><button className="primary-button" onClick={submit} disabled={busy || !state.players?.length}>{busy ? "Submitting..." : "Submit my ratings"}</button></div></section>;
+  return <section className="panel circle-ratings-card"><div className="rating-heading"><div><div className="eyebrow">THE CIRCLE · ROUND {state.round?.round_number || "—"}</div><h2>Your Influencers</h2></div><span className="rating-status published">RESULTS REVEALED</span></div><p>The Circle has spoken. These two contestants received the highest average ratings and are this round's Influencers.</p><div className="influencer-result-grid">{(state.influencers || []).map((p,i)=><div className="influencer-result" key={p.user_id}><Crown size={24}/><span>INFLUENCER {i+1}</span><ProfileLink username={p.username || profileByUserId[String(p.user_id)] || profileByUserId[`name:${String(p.profile_name || "").trim().toLowerCase()}`]} onOpenProfile={onOpenProfile} className="rating-profile-name">{p.profile_name}</ProfileLink><small>{Number(p.average_rating).toFixed(2)} average rating</small></div>)}</div></section>;
 }
 
-function ProductionCircleHome({ lobby, lobbyLoading, lobbyError, feedPosts, feedLoading, feedError, onFeedPost, onDeleteFeedPost, onReactFeedPost }) {
-  const [announcement, setAnnouncement] = useState("");
+function ProductionCircleHome({ lobby, lobbyLoading, lobbyError, feedPosts, feedLoading, feedError, onFeedPost, onDeleteFeedPost, onReactFeedPost, onOpenProfile, profileByUserId = {} }) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const publish = async () => {
@@ -230,7 +238,7 @@ function ProductionCircleHome({ lobby, lobbyLoading, lobbyError, feedPosts, feed
   const players = Array.isArray(lobby?.players) ? lobby.players : [];
   return <div className="page">
     <div className="eyebrow">JS REALITY · SEASON 03</div><h1 className="hero-title">The Circle</h1>
-    <p className="hero-subtitle">Production view · Current Season 3 cast, Circle Feed and official announcements.</p>
+    <p className="hero-subtitle">Production view · Current Season 3 cast and Circle Feed.</p>
     <section className="panel circle-ratings-card production-cast-panel">
       <div className="section-heading"><div><h2>Meet your Circle</h2><p>Current Season 3 contestants and their Circle profiles.</p></div><span className="count-pill">{players.length} contestants</span></div>
       {lobbyLoading ? <div className="empty-state"><strong>Loading the current cast...</strong><span>Retrieving contestant profiles.</span></div>
@@ -239,26 +247,20 @@ function ProductionCircleHome({ lobby, lobbyLoading, lobbyError, feedPosts, feed
         : players.length === 0 ? <div className="empty-state"><strong>No contestants returned</strong><span>The public Circle lobby did not return any player profiles.</span></div>
         : <div className="player-grid production-player-grid">
             {players.map((player, index) => <article className="player-card panel" key={player.id || player.user_id || player.name || index}>
-              <div className={`player-cover cover-${["blue", "purple", "pink", "orange", "green", "teal"][index % 6]}`}><Avatar player={player} size="large" /></div>
-              <div className="player-card-body"><div className="player-card-name"><h3>{player.name || player.profile_name || "Contestant"}</h3></div><p className="player-bio">{player.bio || "No Circle bio added yet."}</p><span className={`player-status ${player.is_blocked ? "blocked" : ""}`}>{player.is_blocked ? "BLOCKED" : "IN THE CIRCLE"}</span></div>
+              <ProfileLink username={player.username || profileByUserId[String(player.user_id || player.id)] || profileByUserId[`name:${String(player.name || player.profile_name || "").trim().toLowerCase()}`]} onOpenProfile={onOpenProfile} className={`player-cover cover-${["blue", "purple", "pink", "orange", "green", "teal"][index % 6]}`}><Avatar player={player} size="large" /></ProfileLink>
+              <div className="player-card-body"><div className="player-card-name"><ProfileLink username={player.username || profileByUserId[String(player.user_id || player.id)] || profileByUserId[`name:${String(player.name || player.profile_name || "").trim().toLowerCase()}`]} onOpenProfile={onOpenProfile} className="player-profile-link"><h3>{player.name || player.profile_name || "Contestant"}</h3></ProfileLink></div><p className="player-bio">{player.bio || "No Circle bio added yet."}</p><span className={`player-status ${player.is_blocked ? "blocked" : ""}`}>{player.is_blocked ? "BLOCKED" : "IN THE CIRCLE"}</span></div>
             </article>)}
           </div>}
     </section>
-    <section className="panel production-compose circle-production-announcement">
-      <div className="section-heading"><div><h2>Post as Production</h2><p>Announcements are published directly to the live Circle Feed with distinctive Production styling.</p></div><span className="production-tag">OFFICIAL</span></div>
-      <textarea value={announcement} onChange={e=>setAnnouncement(e.target.value)} maxLength={1000} rows={4} placeholder="Write an official Production message..."/>
-      <div className="compose-actions"><small>{announcement.length}/1000</small><button className="primary-button" onClick={publish} disabled={!announcement.trim()||busy}><Send size={16}/>{busy?"Publishing...":"Publish message"}</button></div>
-      {notice && <div className={notice.includes("published")?"rating-success":"rating-alert error"}>{notice}</div>}
-    </section>
-    <CircleFeed posts={feedPosts} loading={feedLoading} error={feedError} onPost={async()=>({error:"Only Production announcements can be published here."})} onDelete={onDeleteFeedPost} onReact={onReactFeedPost} isProduction />
+    <CircleFeed posts={feedPosts} loading={feedLoading} error={feedError} onPost={async()=>({error:"Only Production announcements can be published here."})} onDelete={onDeleteFeedPost} onReact={onReactFeedPost} isProduction onOpenProfile={onOpenProfile} profileByUserId={profileByUserId} />
   </div>;
 }
 
-function RankingsPage({ isProduction }) {
-  return <div className="page narrow-page"><div className="eyebrow">THE CIRCLE · GAME RESULTS</div><h1 className="hero-title">Rankings</h1><p className="hero-subtitle">Ratings rounds, published results and the Influencers of each round.</p>{isProduction ? <ProductionRatings seasonStatus="live"/> : <CircleRatings/>}</div>;
+function RankingsPage({ isProduction, profileByUserId, onOpenProfile }) {
+  return <div className="page narrow-page"><div className="eyebrow">THE CIRCLE · GAME RESULTS</div><h1 className="hero-title">Rankings</h1><p className="hero-subtitle">Ratings rounds, published results and the Influencers of each round.</p>{isProduction ? <ProductionRatings seasonStatus="live"/> : <CircleRatings profileByUserId={profileByUserId} onOpenProfile={onOpenProfile}/> }</div>;
 }
 
-function InfluencersRoom({ isProduction }) {
+function InfluencersRoom({ isProduction, profileByUserId = {}, onOpenProfile }) {
   const [state,setState]=useState(null); const [messages,setMessages]=useState([]); const [draft,setDraft]=useState("");
   const [target,setTarget]=useState(""); const [busy,setBusy]=useState(false); const [error,setError]=useState(""); const [notice,setNotice]=useState("");
   const load=async()=>{ const {data,error}=await supabase.rpc(isProduction?"production_get_influencers_room":"get_influencers_room_state"); if(error){setError(error.message);return;} setError("");setState(data||{});setMessages(data?.messages||[]); };
@@ -270,8 +272,8 @@ function InfluencersRoom({ isProduction }) {
   return <div className="page narrow-page"><div className="eyebrow">THE CIRCLE · PRIVATE ROOM</div><h1 className="hero-title">Influencers’ Room</h1><p className="hero-subtitle">A private space for the current Influencers to discuss their blocking decision.</p>
     {error&&<div className="rating-alert error">{error}</div>}{notice&&<div className="rating-success">{notice}</div>}
     {!state?.available || (!isProduction && !state?.is_influencer) ? <section className="panel circle-ratings-card"><h2>{state?.available ? "Influencers only" : "The room is closed"}</h2><p>{state?.available ? "This private room is only visible to the two current Influencers." : "The Influencers’ Room opens once the ratings results have been published."}</p></section> : <>
-      <section className="panel circle-ratings-card"><div className="rating-heading"><h2>{isProduction?"Production · Room monitoring":"Current Influencers"}</h2><span className="rating-status published">PRIVATE</span></div><div className="influencer-result-grid">{influencers.map((p,i)=><div className="influencer-result" key={p.user_id}><Crown/><span>INFLUENCER {i+1}</span><strong>{p.profile_name}</strong></div>)}</div>
-      <div className="influencer-room-messages">{messages.map(m=><article className="message contestant-message" key={m.id}><div className="message-meta"><strong>{m.profile_name}</strong><time>{new Date(m.created_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</time></div><p>{m.content}</p></article>)}{!messages.length&&<div className="empty-state"><strong>No messages yet</strong><span>Start the discussion.</span></div>}</div>
+      <section className="panel circle-ratings-card"><div className="rating-heading"><h2>{isProduction?"Production · Room monitoring":"Current Influencers"}</h2><span className="rating-status published">PRIVATE</span></div><div className="influencer-result-grid">{influencers.map((p,i)=><div className="influencer-result" key={p.user_id}><Crown/><span>INFLUENCER {i+1}</span><ProfileLink username={p.username || profileByUserId[String(p.user_id)] || profileByUserId[`name:${String(p.profile_name || "").trim().toLowerCase()}`]} onOpenProfile={onOpenProfile} className="rating-profile-name">{p.profile_name}</ProfileLink></div>)}</div>
+      <div className="influencer-room-messages">{messages.map(m=><article className="message contestant-message" key={m.id}><div className="message-meta"><ProfileLink username={m.username || profileByUserId[String(m.user_id || m.sender_user_id)] || profileByUserId[`name:${String(m.profile_name || "").trim().toLowerCase()}`]} onOpenProfile={onOpenProfile} className="message-profile-name">{m.profile_name}</ProfileLink><time>{new Date(m.created_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</time></div><p>{m.content}</p></article>)}{!messages.length&&<div className="empty-state"><strong>No messages yet</strong><span>Start the discussion.</span></div>}</div>
       {!isProduction&&state.is_influencer&&<div className="composer influencer-room-composer"><input value={draft} maxLength={1000} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>e.key==="Enter"&&send()} placeholder="Discuss your decision..."/><button className="send-button" onClick={send} disabled={!draft.trim()||busy}><Send size={17}/></button></div>}
       {isProduction&&<div className="influencer-production-review"><h3>Blocking decision</h3>{state.decision?<><p>Agreed target: <strong>{state.decision.target_profile_name||"Contestant"}</strong></p><p>Status: <strong>{state.decision.status}</strong></p>{state.decision.status==="pending_confirmation"&&<button className="primary-button" disabled={busy} onClick={confirm}>Confirm blocking decision</button>}</>:<p>The Influencers have not agreed on a blocking decision yet.</p>}</div>}
       {!isProduction&&state.is_influencer&&<div className="influencer-block-vote"><h3>Agree on who to block</h3><p>Both Influencers must select the same contestant. Production will then review and confirm the decision.</p><select value={target} onChange={e=>setTarget(e.target.value)}><option value="">Choose a contestant...</option>{(state.eligible_targets||[]).map(p=><option key={p.user_id} value={p.user_id}>{p.profile_name}</option>)}</select><button className="primary-button" disabled={!target||busy||state.decision?.status==="pending_confirmation"||state.decision?.status==="confirmed"} onClick={vote}>BLOCK</button></div>}
@@ -280,7 +282,7 @@ function InfluencersRoom({ isProduction }) {
 }
 
 
- function CirclePage({ lobby, loading, error, isSpectator, setActiveTab, feedPosts, feedLoading, feedError, onFeedPost, onDeleteFeedPost, onReactFeedPost }) {
+ function CirclePage({ lobby, loading, error, isSpectator, setActiveTab, onOpenProfile, profileByUserId = {}, feedPosts, feedLoading, feedError, onFeedPost, onDeleteFeedPost, onReactFeedPost }) {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
 
@@ -336,8 +338,8 @@ function InfluencersRoom({ isProduction }) {
       </div>
       <div className="player-grid">
         {filtered.map((player, index) => <article className={`player-card panel ${player.is_me ? "my-circle-card" : ""}`} key={player.id || player.name}>
-          <div className={`player-cover cover-${["blue", "purple", "pink", "orange", "green", "teal"][index % 6]}`}><Avatar player={player} size="large" /></div>
-          <div className="player-card-body"><div className="player-card-name"><h3>{player.name}</h3>{player.is_me && <span className="my-profile-label">YOU</span>}</div><p className="player-bio">{player.bio || "No Circle bio added yet."}</p><span className={`player-status ${player.is_blocked ? "blocked" : ""}`}>
+          <button type="button" className={`player-cover cover-${["blue", "purple", "pink", "orange", "green", "teal"][index % 6]}`} onClick={() => (player.username || profileByUserId[String(player.user_id || player.id)] || profileByUserId[`name:${String(player.name || player.profile_name || "").trim().toLowerCase()}`]) && onOpenProfile?.(player.username || profileByUserId[String(player.user_id || player.id)] || profileByUserId[`name:${String(player.name || player.profile_name || "").trim().toLowerCase()}`])} aria-label={`View ${player.name}'s profile`}><Avatar player={player} size="large" /></button>
+          <div className="player-card-body"><div className="player-card-name"><button type="button" className="player-profile-link" onClick={() => (player.username || profileByUserId[String(player.user_id || player.id)] || profileByUserId[`name:${String(player.name || player.profile_name || "").trim().toLowerCase()}`]) && onOpenProfile?.(player.username || profileByUserId[String(player.user_id || player.id)] || profileByUserId[`name:${String(player.name || player.profile_name || "").trim().toLowerCase()}`])} disabled={!(player.username || profileByUserId[String(player.user_id || player.id)] || profileByUserId[`name:${String(player.name || player.profile_name || "").trim().toLowerCase()}`])}><h3>{player.name}</h3></button>{player.is_me && <span className="my-profile-label">YOU</span>}</div><p className="player-bio">{player.bio || "No Circle bio added yet."}</p><span className={`player-status ${player.is_blocked ? "blocked" : ""}`}>
   {player.is_blocked ? "BLOCKED" : "IN THE CIRCLE"}
 </span></div>
         </article>)}
@@ -351,6 +353,8 @@ function InfluencersRoom({ isProduction }) {
   onDelete={onDeleteFeedPost}
   onReact={onReactFeedPost}
   canPost={Boolean(ownProfile)}
+  onOpenProfile={onOpenProfile}
+  profileByUserId={profileByUserId}
 />
 </div>
   );
@@ -360,51 +364,156 @@ function Stat({ icon: Icon, number, label }) {
   return <div className="stat-item"><div className="stat-icon"><Icon size={25} /></div><div><strong>{number}</strong><span>{label}</span></div></div>;
 }
 
-function ProfilePage({ profile, loading, onSave }) {
-  const [name, setName] = useState(profile?.name || "");
-  const [bio, setBio] = useState(profile?.bio || "");
-  const [avatarUrl, setAvatarUrl] = useState(profile?.avatar_url || "");
+const PROFILE_TEXT_FIELDS = [
+  ["age", "Age", "number", "Your age"],
+  ["location", "Location", "text", "Where you're based"],
+  ["interests", "Interests & hobbies", "textarea", "What do you enjoy doing?"],
+  ["occupation", "Occupation", "text", "What do you do?"],
+  ["favourite_music", "Favourite music", "textarea", "Artists, genres or songs you love"],
+  ["favourite_films_tv", "Favourite films & TV shows", "textarea", "Your favourites"],
+  ["interesting_facts", "Three interesting facts", "textarea", "Share three things people might not know"],
+  ["personality", "Describe your personality", "text", "A few words that describe you"],
+  ["favourite_quote", "Favourite quote / personal motto", "textarea", "A quote you live by"],
+  ["things_i_love", "Three things I love", "textarea", "List three things you love"],
+  ["unknown_fact", "You wouldn't know this about me...", "textarea", "A fun fact about you"],
+  ["ideal_night", "My ideal night", "textarea", "Describe your perfect night"],
+  ["ask_me_about", "Ask me about", "text", "Topics you could talk about for hours"],
+];
+
+async function resolveCircleMedia(value) {
+  if (!value || typeof value !== "string") return "";
+  if (/^https:\/\//i.test(value)) return value;
+  const { data, error } = await supabase.storage.from("circle-profile-media").createSignedUrl(value, 60);
+  return error ? "" : (data?.signedUrl || "");
+}
+
+function ProfilePage({ profile, loading, onSave, userId }) {
+  const [form, setForm] = useState({});
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState("");
   const [notice, setNotice] = useState("");
   const [noticeType, setNoticeType] = useState("success");
+  const [previewAvatar, setPreviewAvatar] = useState("");
+  const [previewBanner, setPreviewBanner] = useState("");
 
   useEffect(() => {
-    setName(profile?.name || "");
-    setBio(profile?.bio || "");
-    setAvatarUrl(profile?.avatar_url || "");
-  }, [profile?.name, profile?.bio, profile?.avatar_url]);
+    if (!profile) return;
+    setForm({
+      profile_name: profile.profile_name || profile.name || "", bio: profile.bio || "",
+      avatar_url: profile.avatar_url || "", banner_url: profile.banner_url || "",
+      gallery: Array.isArray(profile.gallery) ? profile.gallery : [],
+      social_links: profile.social_links && typeof profile.social_links === "object" ? profile.social_links : {},
+      ...Object.fromEntries(PROFILE_TEXT_FIELDS.map(([key]) => [key, profile[key] ?? ""]))
+    });
+    let alive = true;
+    Promise.all([resolveCircleMedia(profile.avatar_url), resolveCircleMedia(profile.banner_url)]).then(([a,b]) => {
+      if (alive) { setPreviewAvatar(a); setPreviewBanner(b); }
+    });
+    return () => { alive = false; };
+  }, [profile]);
+
+  const setField = (key, value) => setForm(old => ({ ...old, [key]: value }));
+  const uploadMedia = async (file, kind) => {
+    if (!file || !userId) return;
+    if (!file.type.startsWith("image/")) { setNoticeType("error"); setNotice("Please choose an image file."); return; }
+    if (file.size > 8 * 1024 * 1024) { setNoticeType("error"); setNotice("Images must be 8 MB or smaller."); return; }
+    setUploading(kind); setNotice("");
+    const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+    const path = `${userId}/${kind}-${Date.now()}.${ext}`;
+    const { error } = await supabase.storage.from("circle-profile-media").upload(path, file, { upsert: false, contentType: file.type, cacheControl: "60" });
+    if (error) { setNoticeType("error"); setNotice(error.message); setUploading(""); return; }
+    if (kind === "gallery") {
+      setField("gallery", [...(form.gallery || []), path].slice(0, 10));
+    } else {
+      setField(kind === "avatar" ? "avatar_url" : "banner_url", path);
+      const url = await resolveCircleMedia(path);
+      if (kind === "avatar") setPreviewAvatar(url); else setPreviewBanner(url);
+    }
+    setUploading("");
+  };
+
+  const submit = async event => {
+    event.preventDefault(); setNotice("");
+    if (!(form.profile_name || "").trim()) { setNoticeType("error"); setNotice("Your Circle name is required."); return; }
+    if ((form.profile_name || "").trim().length > 30) { setNoticeType("error"); setNotice("Your Circle name must be 30 characters or fewer."); return; }
+    if ((form.bio || "").length > 160) { setNoticeType("error"); setNotice("Your bio must be 160 characters or fewer."); return; }
+    if (form.gallery?.length > 10) { setNoticeType("error"); setNotice("You can add up to 10 gallery photos."); return; }
+    setSaving(true);
+    const payload = { ...form, profile_name: form.profile_name.trim(), bio: (form.bio || "").trim(), age: form.age === "" ? null : Number(form.age) };
+    const result = await onSave(payload);
+    setSaving(false); setNoticeType(result?.error ? "error" : "success");
+    setNotice(result?.error || "Your Circle profile has been updated.");
+  };
 
   if (loading) return <div className="page"><div className="empty-state"><strong>Loading your profile...</strong><span>Retrieving your Circle identity.</span></div></div>;
   if (!profile) return <div className="page narrow-page"><div className="eyebrow">YOUR CIRCLE IDENTITY</div><h1>My Profile</h1><div className="info-note"><ShieldCheck size={19} /><span>Your Circle profile is available to contestants selected for Season 3. If you believe this is an error, contact Production.</span></div></div>;
 
-  const submit = async (event) => {
-    event.preventDefault();
-    setNotice("");
-    if (!name.trim()) { setNoticeType("error"); setNotice("Your Circle name is required."); return; }
-    if (name.trim().length > 30) { setNoticeType("error"); setNotice("Your Circle name must be 30 characters or fewer."); return; }
-    if (bio.length > 160) { setNoticeType("error"); setNotice("Your bio must be 160 characters or fewer."); return; }
-    if (avatarUrl.trim() && !/^https:\/\//i.test(avatarUrl.trim())) { setNoticeType("error"); setNotice("Please use a secure image URL beginning with https://."); return; }
-    setSaving(true);
-    const result = await onSave({ profile_name: name.trim(), bio: bio.trim(), avatar_url: avatarUrl.trim() || null });
-    setSaving(false);
-    setNoticeType(result?.error ? "error" : "success");
-    setNotice(result?.error || "Your Circle profile has been updated.");
-  };
-
-  return <div className="page narrow-page"><div className="eyebrow">YOUR CIRCLE IDENTITY</div><h1>My Profile</h1><p className="hero-subtitle">Create the identity the other contestants will get to know.</p>
-    <section className="profile-card panel"><div className="profile-cover"><Avatar player={{ ...profile, name, avatar_url: avatarUrl }} size="profile" /></div><div className="profile-details"><h2>{name || profile.name}</h2><p>{bio || "Your bio will appear here."}</p><div className="profile-tags"><span>Season 3 contestant</span><span>Circle identity</span></div></div></section>
+  return <div className="page circle-profile-page"><div className="eyebrow">YOUR CIRCLE IDENTITY</div><h1>My Profile</h1><p className="hero-subtitle">Build a profile that lets everyone get to know the person behind your Circle name.</p>
+    <section className="public-profile-card panel"><div className="public-profile-banner" style={previewBanner ? {backgroundImage:`url("${previewBanner}")`} : {}}><span>YOUR CIRCLE PROFILE</span></div><div className="public-profile-intro"><div className="public-profile-avatar">{previewAvatar ? <img src={previewAvatar} alt="Profile"/> : (form.profile_name || "?").slice(0,1).toUpperCase()}</div><div><h2>{form.profile_name || "Your Circle name"}</h2><p>{form.bio || "Your bio will appear on your public profile."}</p><small>Season 3 contestant</small></div></div></section>
     <form className="circle-profile-editor panel" onSubmit={submit}>
-      <div className="section-heading"><div><h2>Edit your profile</h2><p>These details are visible to other contestants in the Circle.</p></div></div>
-      <label>Circle name</label><input className="circle-profile-input" value={name} onChange={(e) => setName(e.target.value)} maxLength={30} placeholder="Your Circle name" required />
-      <div className="profile-field-caption">This is the name other contestants will see. {name.length}/30</div>
-      <label>Profile picture URL</label><input className="circle-profile-input" type="url" value={avatarUrl} onChange={(e) => setAvatarUrl(e.target.value)} placeholder="https://..." />
-      <div className="profile-field-caption">Use a direct image link beginning with https://. Leave blank to use your initials.</div>
-      <label>Bio</label><textarea className="circle-profile-input circle-profile-textarea" value={bio} onChange={(e) => setBio(e.target.value)} maxLength={160} rows={4} placeholder="Tell the Circle a little about yourself..." />
-      <div className="profile-field-caption">{bio.length}/160 characters</div>
+      <div className="section-heading"><div><h2>Edit your profile</h2><p>Everything here is visible on your public contestant profile.</p></div></div>
+      <label htmlFor="circle-profile-name">Circle name</label><input id="circle-profile-name" className="circle-profile-input" value={form.profile_name || ""} onChange={e=>setField("profile_name",e.target.value)} maxLength={30} required/><div className="profile-field-caption">{(form.profile_name || "").length}/30 characters</div>
+      <label htmlFor="circle-profile-bio">Bio</label><textarea id="circle-profile-bio" className="circle-profile-input circle-profile-textarea" value={form.bio || ""} onChange={e=>setField("bio",e.target.value)} maxLength={160} rows={3}/><div className="profile-field-caption">{(form.bio || "").length}/160 characters</div>
+      <div className="profile-upload-grid">
+        <div><label>Profile picture</label><label className="profile-upload-button"><ImageIcon size={16}/>{uploading === "avatar" ? "Uploading..." : "Upload profile picture"}<input type="file" accept="image/*" disabled={Boolean(uploading)} onChange={e=>{uploadMedia(e.target.files?.[0],"avatar");e.target.value="";}}/></label></div>
+        <div><label>Banner picture</label><label className="profile-upload-button"><ImageIcon size={16}/>{uploading === "banner" ? "Uploading..." : "Upload banner"}<input type="file" accept="image/*" disabled={Boolean(uploading)} onChange={e=>{uploadMedia(e.target.files?.[0],"banner");e.target.value="";}}/></label></div>
+      </div>
+      <div className="profile-field-caption">JPG, PNG or WEBP · Maximum 8 MB each. Images are stored privately and only shared while your season profile is visible.</div>
+      <div className="profile-editor-divider"><h3>Get to know me</h3></div>
+      {PROFILE_TEXT_FIELDS.map(([key,label,type,placeholder])=><div className="profile-editor-field" key={key}><label htmlFor={`circle-${key}`}>{label}</label>{type === "textarea" ? <textarea id={`circle-${key}`} className="circle-profile-input circle-profile-textarea" rows={3} value={form[key] ?? ""} onChange={e=>setField(key,e.target.value)} placeholder={placeholder}/> : <input id={`circle-${key}`} className="circle-profile-input" type={type} min={type === "number" ? 1 : undefined} max={type === "number" ? 120 : undefined} value={form[key] ?? ""} onChange={e=>setField(key,e.target.value)} placeholder={placeholder}/>}</div>)}
+     
+      <div className="profile-editor-divider"><h3>Photo gallery</h3><p>Add up to 10 photos. Select a photo to remove it.</p></div>
+      <div className="profile-gallery-editor">{(form.gallery || []).map((path,index)=><GalleryEditorImage key={`${path}-${index}`} path={path} onRemove={()=>setField("gallery",form.gallery.filter((_,i)=>i!==index))}/>)}</div>
+      {(form.gallery || []).length < 10 && <label className="profile-upload-button"><Plus size={16}/>{uploading === "gallery" ? "Uploading..." : `Add gallery photo (${(form.gallery || []).length}/10)`}<input type="file" accept="image/*" disabled={Boolean(uploading)} onChange={e=>{uploadMedia(e.target.files?.[0],"gallery");e.target.value="";}}/></label>}
       {notice && <div className={`profile-save-notice ${noticeType}`}>{notice}</div>}
-      <div className="profile-save-row"><span>Your real identity is never shown to other contestants.</span><button className="primary-button" type="submit" disabled={saving}>{saving ? "Saving..." : <><Save size={16} /> Save profile</>}</button></div>
+      <div className="profile-save-row"><span>Your login details and real identity are never shown publicly.</span><button className="primary-button" type="submit" disabled={saving || Boolean(uploading)}>{saving ? "Saving..." : <><Save size={16}/> Save profile</>}</button></div>
     </form>
-    <div className="info-note"><ShieldCheck size={19} /><span>Production can see your account details for game administration. Other contestants see only your Circle name, profile picture and bio.</span></div>
+    <div className="info-note"><ShieldCheck size={19}/><span>Production can manage your account. Your public profile is hidden automatically if you are blocked from the current season.</span></div>
+  </div>;
+}
+
+function GalleryEditorImage({ path, onRemove }) {
+  const [url,setUrl] = useState("");
+  useEffect(()=>{let alive=true;resolveCircleMedia(path).then(value=>{if(alive)setUrl(value);});return()=>{alive=false;};},[path]);
+  return <button type="button" className="profile-gallery-editor-item" onClick={onRemove} title="Remove photo">{url?<img src={url} alt="Gallery"/>:<span>Loading</span>}<i>×</i></button>;
+}
+
+function PublicProfilePage({ username, onBack }) {
+  const [profile,setProfile] = useState(null);
+  const [loading,setLoading] = useState(true);
+  const [error,setError] = useState("");
+  const [media,setMedia] = useState({});
+  const [lightbox,setLightbox] = useState("");
+  useEffect(()=>{
+    let alive=true;
+    const load=async()=>{
+      setLoading(true);setError("");setProfile(null);
+      const {data,error}=await supabase.rpc("get_public_circle_profile",{p_username:username});
+      if(!alive)return;
+      if(error){setError(error.message || "This profile is unavailable.");setLoading(false);return;}
+      if(!data){setError("This contestant profile is unavailable.");setLoading(false);return;}
+      setProfile(data);
+      const values=[data.avatar_url,data.banner_url,...(Array.isArray(data.gallery)?data.gallery:[])].filter(Boolean);
+      const resolved=await Promise.all(values.map(async value=>[value,await resolveCircleMedia(value)]));
+      if(alive){setMedia(Object.fromEntries(resolved.filter(([,url])=>url)));setLoading(false);}
+    };
+    load();return()=>{alive=false;};
+  },[username]);
+  if(loading)return <div className="page narrow-page"><div className="empty-state"><strong>Loading contestant profile...</strong></div></div>;
+  if(error || !profile)return <div className="page narrow-page public-profile-unavailable"><button className="text-back-button" onClick={onBack}><ArrowLeft size={16}/> Back to The Circle</button><div className="eyebrow">JS REALITY · THE CIRCLE</div><h1>Profile unavailable</h1><p>{error || "This contestant profile is no longer available."}</p></div>;
+  const gallery=(profile.gallery||[]).map(path=>media[path]).filter(Boolean);
+  const sections=[
+    ["About me",[["Age",profile.age], ["Location",profile.location], ["Occupation",profile.occupation], ["Personality",profile.personality]]],
+    ["My interests",[["Interests & hobbies",profile.interests], ["Favourite music",profile.favourite_music], ["Favourite films & TV",profile.favourite_films_tv]]],
+    ["A little more about me",[["Three interesting facts",profile.interesting_facts], ["Favourite quote / motto",profile.favourite_quote], ["Three things I love",profile.things_i_love], ["You wouldn't know this about me...",profile.unknown_fact], ["My ideal night",profile.ideal_night], ["Ask me about",profile.ask_me_about]]]
+  ];
+  const social=Object.entries(profile.social_links||{}).filter(([,url])=>typeof url==="string" && /^https:\/\//i.test(url));
+  return <div className="page public-profile-page"><button className="text-back-button" onClick={onBack}><ArrowLeft size={16}/> Back to The Circle</button>
+    <section className="public-profile-card panel"><div className="public-profile-banner" style={media[profile.banner_url]?{backgroundImage:`url("${media[profile.banner_url]}")`}:{}}><span>JS REALITY · THE CIRCLE</span></div><div className="public-profile-intro"><div className="public-profile-avatar">{media[profile.avatar_url]?<img src={media[profile.avatar_url]} alt={`${profile.name} profile`}/>:String(profile.name||"?").slice(0,1).toUpperCase()}</div><div><div className="eyebrow">SEASON 3 CONTESTANT</div><h1>{profile.name}</h1><p>{profile.bio || ""}</p><small>@{profile.username}</small></div></div></section>
+    {sections.map(([title,items])=>{const visible=items.filter(([,value])=>value!==null&&value!==undefined&&String(value).trim()!=="");return visible.length?<section className="public-profile-section panel" key={title}><h2>{title}</h2><div className="public-profile-facts">{visible.map(([label,value])=><div className="public-profile-fact" key={label}><span>{label}</span><p>{value}</p></div>)}</div></section>:null;})}
+    {gallery.length>0&&<section className="public-profile-section panel"><h2>Photo gallery</h2><div className="public-profile-gallery">{gallery.map((url,i)=><button key={`${url}-${i}`} onClick={()=>setLightbox(url)}><img src={url} alt={`${profile.name} gallery ${i+1}`}/></button>)}</div></section>}
+    {social.length>0&&<section className="public-profile-section panel"><h2>Find me online</h2><div className="public-profile-socials">{social.map(([key,url])=><a key={key} href={url} target="_blank" rel="noreferrer">{key === "x" ? "X / Twitter" : key[0].toUpperCase()+key.slice(1)}</a>)}</div></section>}
+    {lightbox&&<div className="profile-lightbox" role="dialog" aria-modal="true" onClick={()=>setLightbox("")}><button aria-label="Close photo" onClick={()=>setLightbox("")}><X/></button><img src={lightbox} alt="Enlarged gallery photo"/></div>}
   </div>;
 }
 
@@ -635,7 +744,6 @@ function ProductionIdentity() {
 }
 
 function ProductionPage({ onProductionFeedPost, feedPosts, feedLoading, feedError, onDeleteFeedPost, onReactFeedPost }) {
-  const [announcement, setAnnouncement] = useState("");
   const [notice, setNotice] = useState("");
   const [noticeType, setNoticeType] = useState("success");
 
@@ -702,6 +810,8 @@ function ProductionPage({ onProductionFeedPost, feedPosts, feedLoading, feedErro
         bio: person.bio || "",
         avatarUrl: person.avatar_url || "",
         isActive: person.is_active,
+        isSeasonBlocked: person.is_season_blocked || false,
+        manualInfluencerStatus: person.manual_influencer_status || null,
       })));
     } catch (error) {
       console.error("Contestant list error:", error);
@@ -885,6 +995,43 @@ function ProductionPage({ onProductionFeedPost, feedPosts, feedLoading, feedErro
     }
   };
 
+  const manageSeasonStatus = async (person, action) => {
+    const actionDetails = {
+      block_season: {
+        question: `Block ${person.profileName} from the current Circle season? They will keep their website login and can publish one goodbye post.`,
+        success: `${person.profileName} has been blocked from the current season.`,
+      },
+      unblock_season: {
+        question: `Return ${person.profileName} to the current Circle season?`,
+        success: `${person.profileName} has been returned to the current season.`,
+      },
+      promote_influencer: {
+        question: `Manually promote ${person.profileName} to Influencer? This overrides automatic selection until Production changes it.`,
+        success: `${person.profileName} has been manually promoted to Influencer.`,
+      },
+      demote_influencer: {
+        question: `Return ${person.profileName} to Contestant status? This overrides automatic Influencer selection until Production changes it.`,
+        success: `${person.profileName} has been manually returned to Contestant status.`,
+      },
+    };
+    const details = actionDetails[action];
+    if (!details || !window.confirm(details.question)) return;
+
+    setManagementBusy(person.userId);
+    setNotice("");
+    try {
+      await callContestantManager({ action, userId: person.userId });
+      setNotice(details.success);
+      setNoticeType("success");
+      await loadContestants();
+    } catch (error) {
+      setNotice(error.message || "Could not update this contestant.");
+      setNoticeType("error");
+    } finally {
+      setManagementBusy("");
+    }
+  };
+
   const submitPasswordReset = async (e) => {
     e.preventDefault();
     if (!passwordTarget) return;
@@ -913,20 +1060,6 @@ function ProductionPage({ onProductionFeedPost, feedPosts, feedLoading, feedErro
     }
   };
 
-  const submit = async () => {
-    if (!announcement.trim()) return;
-
-    const result = await onProductionFeedPost(announcement.trim());
-    if (result?.error) {
-      setNotice(result.error);
-      setNoticeType("error");
-      return;
-    }
-    setAnnouncement("");
-    setNotice("Official Circle Feed announcement published.");
-    setNoticeType("success");
-    setTimeout(() => setNotice(""), 2500);
-  };
 
   const createContestant = async (e) => {
     e.preventDefault();
@@ -1003,7 +1136,19 @@ function ProductionPage({ onProductionFeedPost, feedPosts, feedLoading, feedErro
 
   return (
     <div className="page">
-
+      <style>{`
+        .production-accordion{margin:18px 0;border:1px solid var(--border,rgba(255,255,255,.12));border-radius:16px;background:var(--panel,rgba(255,255,255,.025));overflow:hidden}
+        .production-accordion>summary{display:flex;flex-direction:column;gap:5px;padding:18px 20px;cursor:pointer;list-style:none;font-weight:700}
+        .production-accordion>summary::-webkit-details-marker{display:none}
+        .production-accordion>summary:after{content:"＋";float:right;margin-left:auto;font-size:20px;opacity:.7}
+        .production-accordion[open]>summary:after{content:"−"}
+        .production-accordion>summary span{font-size:16px}
+        .production-accordion>summary small{font-size:12px;font-weight:400;opacity:.7}
+        .production-accordion>.panel{margin:0;border:0;border-top:1px solid var(--border,rgba(255,255,255,.1));border-radius:0}
+        .production-status-note{display:inline-block;font-size:10px!important;font-weight:800;letter-spacing:.06em}
+        .production-status-note.blocked{color:#f87171}.production-status-note.influencer{color:#c4a7ff}.production-status-note.contestant{color:#67d6a3}
+        .contestant-management-actions{flex-wrap:wrap}
+      `}</style>
       <div className="eyebrow">
         RESTRICTED AREA · ADMINISTRATORS ONLY
       </div>
@@ -1014,7 +1159,10 @@ function ProductionPage({ onProductionFeedPost, feedPosts, feedLoading, feedErro
         Manage the Circle from behind the scenes.
       </p>
 
-      <ProductionIdentity />
+      <details className="production-accordion">
+        <summary><span>Production profile</span><small>Manage your Production display name and photo</small></summary>
+        <ProductionIdentity />
+      </details>
 
       <div className="production-warning">
         <ShieldCheck size={20} />
@@ -1048,6 +1196,8 @@ function ProductionPage({ onProductionFeedPost, feedPosts, feedLoading, feedErro
 
       {/* CONTESTANT MANAGEMENT */}
 
+      <details className="production-accordion" open>
+        <summary><span>Contestant Management</span><small>Create accounts, manage profiles, season access and Influencer status</small></summary>
       <section className="panel production-compose">
 
         <div className="section-heading">
@@ -1246,6 +1396,9 @@ function ProductionPage({ onProductionFeedPost, feedPosts, feedLoading, feedErro
                     <strong>{person.profileName}</strong>
                     <small>@{person.username}</small>
                     <small>Real identity: {person.realName}</small>
+                    {person.isSeasonBlocked && <small className="production-status-note blocked">BLOCKED FROM CURRENT SEASON</small>}
+                    {person.manualInfluencerStatus === "influencer" && <small className="production-status-note influencer">MANUAL INFLUENCER</small>}
+                    {person.manualInfluencerStatus === "contestant" && <small className="production-status-note contestant">MANUAL CONTESTANT OVERRIDE</small>}
                   </div>
                   <span className="contestant-active-tag">
                     {person.isActive === false ? "INACTIVE" : "ACTIVE"}
@@ -1270,7 +1423,16 @@ function ProductionPage({ onProductionFeedPost, feedPosts, feedLoading, feedErro
                   }}><KeyRound size={15} /> Reset password</button>
                   <button type="button" className="secondary-button" disabled={managementBusy === person.userId} onClick={() => toggleContestantStatus(person)}>
                     {person.isActive === false ? <UserCheck size={15} /> : <UserX size={15} />}
-                    {person.isActive === false ? "Reactivate" : "Deactivate"}
+                    {person.isActive === false ? "Reactivate account" : "Deactivate account"}
+                  </button>
+                  <button type="button" className={person.isSeasonBlocked ? "secondary-button" : "danger-button secondary-button"} disabled={managementBusy === person.userId} onClick={() => manageSeasonStatus(person, person.isSeasonBlocked ? "unblock_season" : "block_season")}>
+                    {person.isSeasonBlocked ? "Unblock season" : "Block from season"}
+                  </button>
+                  <button type="button" className="secondary-button" disabled={managementBusy === person.userId} onClick={() => manageSeasonStatus(person, "promote_influencer")}>
+                    <Crown size={15} /> Make Influencer
+                  </button>
+                  <button type="button" className="secondary-button" disabled={managementBusy === person.userId} onClick={() => manageSeasonStatus(person, "demote_influencer")}>
+                    <Users size={15} /> Make Contestant
                   </button>
                 </div>
 
@@ -1323,8 +1485,11 @@ function ProductionPage({ onProductionFeedPost, feedPosts, feedLoading, feedErro
         </div>
 
       </section>
+      </details>
 
       {/* CAST MANAGEMENT */}
+      <details className="production-accordion">
+      <summary><span>Season setup &amp; cast management</span><small>Choose the cast, lock selections and launch the season</small></summary>
       <section className="panel production-compose cast-management">
         <div className="season-control-panel">
           <div className="season-control-heading">
@@ -1428,54 +1593,12 @@ function ProductionPage({ onProductionFeedPost, feedPosts, feedLoading, feedErro
           <div><strong>{seasonStatus === "live" ? "Season 3 is live" : castLocked ? "Cast locked and ready" : selectedCastIds.length >= 2 ? "Cast selection in progress" : "Cast selection in progress"}</strong><small>{selectedCastIds.length} of {castLimit} places filled. {seasonStatus === "live" ? "Cast changes are permanently disabled." : castLocked ? "Unlock the cast if you need to make changes before launch." : "You can continue editing until Production locks the cast."}</small></div>
         </div>
       </section>
+      </details>
 
-      {/* PRODUCTION ANNOUNCEMENTS */}
+      {/* Feed moderation and Production announcements have been removed from this page. */}
 
-      <section className="panel production-compose">
-
-        <div className="section-heading">
-          <h2>Post as Production</h2>
-          <span className="production-tag">OFFICIAL</span>
-        </div>
-
-        <p>
-          Announcements are published directly to the live Circle Feed with distinctive Production styling.
-        </p>
-
-        <textarea
-          value={announcement}
-          onChange={(e) => setAnnouncement(e.target.value)}
-          placeholder="Write an official Production message..."
-          rows={4}
-        />
-
-        <div className="compose-actions">
-          <span>{noticeType === "success" ? notice : ""}</span>
-
-          <button
-            className="primary-button"
-            onClick={submit}
-            disabled={!announcement.trim()}
-          >
-            <Send size={16} />
-            Publish message
-          </button>
-        </div>
-
-      </section>
-
-      <CircleFeed
-        posts={feedPosts}
-        loading={feedLoading}
-        error={feedError}
-        onPost={async () => ({ error: "Use the Production announcement composer above to publish." })}
-        onDelete={onDeleteFeedPost}
-        onReact={onReactFeedPost}
-        isProduction
-      />
-
-      <ProductionRatings seasonStatus={seasonStatus} />
-
+      <details className="production-accordion">
+        <summary><span>Season reset</span><small>Danger zone · Reset Season 3 activity or cast</small></summary>
       <ProductionSeasonReset onResetComplete={(result) => {
         setSeasonStatus("preparing");
         setCastLocked(false);
@@ -1486,13 +1609,7 @@ function ProductionPage({ onProductionFeedPost, feedPosts, feedLoading, feedErro
           : "Season reset complete. The selected cast has been preserved.");
         setCastError("");
       }} />
-
-      {/* FUTURE PRODUCTION MODULES */}
-      <div className="production-modules">
-        {["Identity database", "Blocking & identity reveals", "Game history", "Private conversations"].map((name) => (
-          <div className="module-card panel" key={name}><ShieldCheck size={19} /><span>{name}</span><small>Next build stage</small></div>
-        ))}
-      </div>
+      </details>
 
     </div>
   );
@@ -1637,9 +1754,7 @@ const isSpectator = !isProduction && !isContestant;
 
   const saveMyCircleProfile = async (values) => {
     const { data, error } = await supabase.rpc("update_my_circle_profile", {
-      p_profile_name: values.profile_name,
-      p_bio: values.bio,
-      p_avatar_url: values.avatar_url
+      p_profile: values
     });
     if (error) return { error: error.message || "We couldn't save your profile." };
     setMyCircleProfile(data || null);
@@ -1675,6 +1790,33 @@ const isSpectator = !isProduction && !isContestant;
     loadCircleLobby();
     return () => { mounted = false; };
   }, [isContestant, isProduction, session?.user?.id]);
+
+  const [profileByUserId, setProfileByUserId] = useState({});
+
+  useEffect(() => {
+    const players = Array.isArray(circleLobby?.players) ? circleLobby.players : [];
+    const next = {};
+    players.forEach(player => {
+      const id = player.user_id || player.id;
+      if (id && player.username) next[String(id)] = player.username;
+      if (player.username) {
+        const label = player.name || player.profile_name || player.display_name;
+        if (label) next[`name:${String(label).trim().toLowerCase()}`] = player.username;
+      }
+    });
+    setProfileByUserId(next);
+    const ids = [...new Set(players.map(p => p.user_id || p.id).filter(Boolean).map(String))];
+    if (!ids.length) return;
+    let alive = true;
+    (async () => {
+      const { data, error } = await supabase.from("profiles").select("id, username").in("id", ids);
+      if (!alive || error || !Array.isArray(data)) return;
+      const resolved = { ...next };
+      data.forEach(row => { if (row.id && row.username) resolved[String(row.id)] = row.username; });
+      setProfileByUserId(resolved);
+    })();
+    return () => { alive = false; };
+  }, [circleLobby?.players]);
 
   const [feedPosts, setFeedPosts] = useState([]);
   const [feedLoading, setFeedLoading] = useState(false);
@@ -1759,6 +1901,29 @@ const isSpectator = !isProduction && !isContestant;
   };
 
   const [activeTab, setActiveTab] = useState("circle");
+  const [publicUsername, setPublicUsername] = useState(() => {
+    const match = window.location.pathname.match(/^\/profile\/([^/]+)\/?$/i);
+    return match ? decodeURIComponent(match[1]) : null;
+  });
+  useEffect(() => {
+    const syncPath = () => {
+      const match = window.location.pathname.match(/^\/profile\/([^/]+)\/?$/i);
+      setPublicUsername(match ? decodeURIComponent(match[1]) : null);
+    };
+    window.addEventListener("popstate", syncPath);
+    return () => window.removeEventListener("popstate", syncPath);
+  }, []);
+  const openPublicProfile = username => {
+    if (!username) return;
+    window.history.pushState({}, "", `/profile/${encodeURIComponent(username)}`);
+    setPublicUsername(username);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+  const returnToCircle = () => {
+    window.history.pushState({}, "", "/");
+    setPublicUsername(null);
+    setActiveTab("circle");
+  };
   const [players] = useState([]);
   const [toast, setToast] = useState("");
 
@@ -1777,12 +1942,16 @@ const page = useMemo(() => {
     return <Login />;
   }
 
+  if (publicUsername) {
+    return <PublicProfilePage username={publicUsername} onBack={returnToCircle} />;
+  }
+
   switch (activeTab) {
     case "chats":
-      return isSpectator ? null : <ChatPage isProduction={isProduction} session={session} />;
+      return isSpectator ? null : <ChatPage isProduction={isProduction} session={session} profileByUserId={profileByUserId} onOpenProfile={openPublicProfile} />;
 
     case "profile":
-      return isContestant ? <ProfilePage profile={myCircleProfile} loading={profileLoading} onSave={saveMyCircleProfile} /> : null;
+      return isContestant ? <ProfilePage profile={myCircleProfile} loading={profileLoading} onSave={saveMyCircleProfile} userId={session?.user?.id} /> : null;
 
     case "updates":
       return <UpdatesPage />;
@@ -1791,10 +1960,10 @@ const page = useMemo(() => {
       return <RulesPage />;
 
     case "rankings":
-      return (isContestant || isProduction) ? <RankingsPage isProduction={isProduction} /> : null;
+      return (isContestant || isProduction) ? <RankingsPage isProduction={isProduction} profileByUserId={profileByUserId} onOpenProfile={openPublicProfile} /> : null;
 
     case "influencers":
-      return (isContestant || isProduction) ? <InfluencersRoom isProduction={isProduction} /> : null;
+      return (isContestant || isProduction) ? <InfluencersRoom isProduction={isProduction} profileByUserId={profileByUserId} onOpenProfile={openPublicProfile} /> : null;
 
     case "production":
       return isProduction ? (
@@ -1809,13 +1978,15 @@ const page = useMemo(() => {
       ) : null;
 
     default:
-      if (isProduction) return <ProductionCircleHome lobby={circleLobby} lobbyLoading={lobbyLoading} lobbyError={lobbyError} feedPosts={feedPosts} feedLoading={feedLoading} feedError={feedError} onFeedPost={createProductionFeedPost} onDeleteFeedPost={deleteCircleFeedPost} onReactFeedPost={reactToCircleFeedPost} />;
+      if (isProduction) return <ProductionCircleHome lobby={circleLobby} lobbyLoading={lobbyLoading} lobbyError={lobbyError} feedPosts={feedPosts} feedLoading={feedLoading} feedError={feedError} onFeedPost={createProductionFeedPost} onDeleteFeedPost={deleteCircleFeedPost} onReactFeedPost={reactToCircleFeedPost} onOpenProfile={openPublicProfile} profileByUserId={profileByUserId} />;
       return isContestant
-        ? <CirclePage lobby={circleLobby} loading={lobbyLoading} error={lobbyError} setActiveTab={setActiveTab} feedPosts={feedPosts} feedLoading={feedLoading} feedError={feedError} onFeedPost={createContestantFeedPost} onDeleteFeedPost={deleteCircleFeedPost} onReactFeedPost={reactToCircleFeedPost} />
-        : <CirclePage isSpectator={isSpectator || isProduction} lobby={circleLobby} loading={lobbyLoading} error={lobbyError} setActiveTab={setActiveTab} feedPosts={feedPosts} feedLoading={feedLoading} feedError={feedError} onFeedPost={createContestantFeedPost} onDeleteFeedPost={deleteCircleFeedPost} onReactFeedPost={reactToCircleFeedPost} />;
+        ? <CirclePage lobby={circleLobby} loading={lobbyLoading} error={lobbyError} setActiveTab={setActiveTab} onOpenProfile={openPublicProfile} profileByUserId={profileByUserId} feedPosts={feedPosts} feedLoading={feedLoading} feedError={feedError} onFeedPost={createContestantFeedPost} onDeleteFeedPost={deleteCircleFeedPost} onReactFeedPost={reactToCircleFeedPost} />
+        : <CirclePage isSpectator={isSpectator || isProduction} lobby={circleLobby} loading={lobbyLoading} error={lobbyError} setActiveTab={setActiveTab} onOpenProfile={openPublicProfile} profileByUserId={profileByUserId} feedPosts={feedPosts} feedLoading={feedLoading} feedError={feedError} onFeedPost={createContestantFeedPost} onDeleteFeedPost={deleteCircleFeedPost} onReactFeedPost={reactToCircleFeedPost} />;
   }
 }, [
   activeTab,
+  publicUsername,
+  profileByUserId,
   feedPosts,
   feedLoading,
   feedError,
@@ -1870,9 +2041,9 @@ const page = useMemo(() => {
   )}
 </div>
     </header>
-    {isSpectator && <div className="spectator-topline"><Eye size={15} /> PUBLIC SPECTATOR VIEW · READ ONLY</div>}
+    {!publicUsername && isSpectator && <div className="spectator-topline"><Eye size={15} /> PUBLIC SPECTATOR VIEW · READ ONLY</div>}
     <main className="main-content">{page}</main>
-    <nav className="bottom-nav" aria-label="Main navigation">
+    {!publicUsername && <nav className="bottom-nav" aria-label="Main navigation">
       {navItems.map(({ id, label, icon: Icon }) => {
   // Spectators can only see the Circle page. Public Chat has been removed.
   if (isSpectator && id !== "circle") return null;
@@ -1886,7 +2057,7 @@ const page = useMemo(() => {
           <span className="nav-icon-wrap"><Icon size={25} />{id === "chats" && <i className="nav-badge">3</i>}</span><span>{label}</span>
         </button>;
       })}
-    </nav>
+    </nav>}
     {toast && <div className="toast"><CheckCheck size={17} />{toast}</div>}
   </div>;
 }
