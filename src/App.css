@@ -23,7 +23,7 @@ button {
 }
 .app-shell {
   min-height: 100vh;
-  padding-bottom: 105px;
+  padding-bottom: 60px;
   background: #050811;
 }
 .topbar {
@@ -2880,93 +2880,174 @@ h1 {
   }
 }
 
-/* HEADER SEASON STATUS */
+/* COMPACT GLOBAL HEADER */
 .topbar {
   position: relative;
+  height: 82px;
+  padding: 0 clamp(18px, 3vw, 42px);
 }
 
-.topbar .season-status {
-  position: absolute !important;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  margin: 0 !important;
-  padding: 9px 15px !important;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  border: 1px solid #283449;
-  border-radius: 8px;
-  background: #080d18;
-  color: #8fa1b8;
-  font-size: 11px !important;
-  white-space: nowrap;
+.brand {
+  gap: 14px;
 }
 
-.topbar .season-status span {
-  display: inline-block !important;
-  width: 8px;
-  height: 8px;
-  min-width: 8px;
-  background: #5dd69a !important;
-  border-radius: 50%;
+.brand-mark {
+  width: 48px;
+  height: 48px;
+  border-width: 4px;
 }
 
-/* Global season badge */
-.topbar .season-status {
+.brand-mark span {
+  width: 25px;
+  height: 25px;
+  border-width: 4px;
+}
+
+.brand strong {
+  font-size: 20px;
+}
+
+.brand small {
+  font-size: 11px;
+  margin-top: 5px;
+}
+
+.top-actions {
+  gap: 12px;
+}
+
+.topbar .header-season-status {
   position: absolute;
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
-  margin: 0;
-  padding: 9px 15px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  background: #080d18;
+  gap: 6px;
+  margin: 0;
+  padding: 5px 9px;
   border: 1px solid #283449;
-  border-radius: 8px;
+  border-radius: 7px;
+  background: #080d18;
   color: #8fa1b8;
-  font-size: 11px;
-  white-space: nowrap;
-}
-
-.topbar .season-status span {
-  width: 7px;
-  height: 7px;
-  min-width: 7px;
-  background: #5dd69a;
-  border-radius: 50%;
-  display: inline-block;
-}
-
-/* FIX GLOBAL HEADER SEASON BADGE */
-.topbar .header-season-status {
-  position: absolute !important;
-  left: 50% !important;
-  top: 50% !important;
-  transform: translate(-50%, -50%) !important;
-  margin: 0 !important;
-  padding: 9px 15px !important;
-  display: inline-flex !important;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  background: #080d18 !important;
-  border: 1px solid #283449 !important;
-  border-radius: 8px;
-  color: #8fa1b8 !important;
-  font-size: 11px !important;
+  font-size: 9px;
   white-space: nowrap;
 }
 
 .topbar .header-season-status span {
-  display: inline-block !important;
-  width: 7px !important;
-  height: 7px !important;
-  min-width: 7px !important;
-  background: #5dd69a !important;
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  min-width: 5px;
   border-radius: 50%;
+  background: #5dd69a;
+}
+
+/* Compact desktop navigation; labels remain visible. */
+.bottom-nav {
+  min-height: 60px;
+  padding: 5px 12px;
+}
+
+.nav-item {
+  min-width: 0;
+  padding: 2px 5px;
+  gap: 3px;
+  font-size: 9px;
+}
+
+.nav-item svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* Compact mobile header and icon-only navigation. */
+@media (max-width: 760px) {
+  .app-shell {
+    padding-bottom: calc(48px + env(safe-area-inset-bottom));
+  }
+
+  .topbar {
+    height: 64px;
+    padding: 0 10px;
+  }
+
+  .brand {
+    gap: 7px;
+  }
+
+  .brand-mark {
+    width: 32px;
+    height: 32px;
+    border-width: 3px;
+  }
+
+  .brand-mark span {
+    width: 17px;
+    height: 17px;
+    border-width: 3px;
+  }
+
+  .brand strong {
+    font-size: 13px;
+    letter-spacing: -.3px;
+  }
+
+  .brand small {
+    margin-top: 2px;
+    font-size: 7px;
+    letter-spacing: 0;
+  }
+
+  .top-actions {
+    gap: 3px;
+  }
+
+  .topbar .header-season-status {
+    left: 50%;
+    right: auto;
+    top: 50%;
+    bottom: auto;
+    transform: translate(-50%, -50%);
+    gap: 4px;
+    padding: 4px 7px;
+    font-size: 8px;
+    border-radius: 6px;
+    z-index: 2;
+  }
+
+  .topbar .header-season-status span {
+    width: 4px;
+    height: 4px;
+    min-width: 4px;
+  }
+
+  .bottom-nav {
+    min-height: 44px;
+    padding: 3px 4px calc(3px + env(safe-area-inset-bottom));
+    justify-content: space-around;
+    align-items: center;
+  }
+
+  .nav-item {
+    min-width: 0;
+    flex: 1;
+    padding: 2px;
+    gap: 0;
+    font-size: 0;
+  }
+
+  .nav-item > span:last-child {
+    display: none;
+  }
+
+  .nav-item svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .nav-badge {
+    font-size: 10px;
+  }
 }
