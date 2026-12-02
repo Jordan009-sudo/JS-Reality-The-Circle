@@ -3183,16 +3183,37 @@ h1 {
   .profile-save-row .primary-button { justify-content: center; }
 }
 
-/* Shared navigation to public contestant profiles */
-.profile-navigation-link { display:inline-flex; align-items:center; min-width:0; padding:0; border:0; background:transparent; color:inherit; font:inherit; text-align:inherit; text-decoration:none; cursor:pointer; }
-.profile-navigation-link:hover { color:#5bd8e8; }
-.profile-navigation-link:focus-visible { outline:2px solid #5bd8e8; outline-offset:3px; border-radius:5px; }
-.profile-avatar-navigation { flex:0 0 auto; border-radius:50%; }
-.profile-avatar-navigation .avatar { pointer-events:none; }
-.feed-author-name,.message-profile-name,.rating-profile-name,.chat-choice-profile-name { color:inherit; font-weight:700; text-align:left; }
-.feed-author-name:hover,.message-profile-name:hover,.rating-profile-name:hover,.chat-choice-profile-name:hover { color:#5bd8e8; }
-.chat-choice-profile-name { flex:1; min-width:0; display:flex; align-items:center; padding:0; border:0; background:transparent; cursor:pointer; }
-.chat-choice-profile-name .chat-choice-copy { min-width:0; }
-.chat-choice-message-action { display:inline-grid; place-items:center; padding:7px; border:1px solid rgba(160,177,207,.18); border-radius:8px; background:transparent; color:#9eacc2; }
-.chat-choice-message-action:hover { color:#5bd8e8; border-color:#5bd8e8; }
-.player-cover.profile-navigation-link { width:100%; }
+
+/* Ordered Circle rankings and shared deadline countdown */
+.ranking-instructions { color:#b8c8dc !important; background:#111f31; border:1px solid #2b405b; border-radius:10px; padding:12px 14px; }
+.ordered-ranking-list { gap:9px; }
+.ranking-player-row { display:grid; grid-template-columns:34px minmax(0,1fr) auto; align-items:center; gap:12px; }
+.ranking-position,.ranking-result-position { display:grid; place-items:center; width:32px; height:32px; border-radius:9px; background:#203650; color:#d8eaff; font-weight:900; }
+.ranking-controls { display:flex; align-items:center; gap:7px; }
+.ranking-points { min-width:48px; text-align:right; color:#a9c8ef; font-size:12px; font-weight:800; }
+.ranking-controls button { width:31px; height:31px; border:1px solid #405570; border-radius:8px; background:#17283c; color:#eaf2ff; cursor:pointer; }
+.ranking-controls button:disabled { opacity:.28; cursor:not-allowed; }
+.ranking-results-list { display:grid; gap:8px; margin-top:18px; }
+.ranking-result-row { display:grid; grid-template-columns:42px minmax(0,1fr) auto; align-items:center; gap:12px; padding:12px 14px; border:1px solid #29384d; border-radius:10px; background:#111d2d; color:#e8eff8; }
+.ranking-result-row.influencer-result-row { border-color:#8c713c; background:linear-gradient(100deg,#302819,#111d2d); }
+.ranking-result-row>strong:last-child { color:#eacb82; }
+.ranking-countdown { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; min-width:118px; padding:6px 10px; border:1px solid #36516f; border-radius:9px; background:#101e30; }
+.ranking-countdown span { color:#91a7c2; font-size:8px; font-weight:900; letter-spacing:.08em; }
+.ranking-countdown strong { color:#f3d58d; font-size:15px; font-variant-numeric:tabular-nums; letter-spacing:.05em; }
+.ranking-countdown.expired { border-color:#8b3d4d; background:#321c29; }
+.ranking-countdown.expired strong { color:#ffb4c2; font-size:10px; }
+.ranking-open-controls { display:flex; align-items:end; gap:12px; flex-wrap:wrap; }
+.ranking-open-controls label { display:grid; gap:6px; color:#aebfd4; font-size:11px; font-weight:800; }
+.ranking-open-controls select { min-width:145px; padding:11px 12px; border:1px solid #405570; border-radius:9px; background:#101e30; color:#edf4ff; }
+.ranking-deadline-text,.ranking-top-two-note { color:#a9bdd5; font-size:12px; }
+.ratings-round-card>small { display:block; margin-top:10px; color:#a9bdd5; }
+@media(max-width:650px) {
+  .ranking-player-row { grid-template-columns:30px minmax(0,1fr); }
+  .ranking-controls { grid-column:2; justify-content:flex-end; }
+  .ranking-countdown { min-width:90px; padding:5px 7px; }
+  .ranking-countdown span { font-size:7px; }
+  .ranking-countdown strong { font-size:12px; }
+  .ranking-result-row { grid-template-columns:34px minmax(0,1fr) auto; gap:8px; padding:10px; font-size:12px; }
+  .ranking-open-controls { align-items:stretch; }
+  .ranking-open-controls label,.ranking-open-controls select { width:100%; }
+}
