@@ -569,7 +569,7 @@ function PublicProfilePage({ username, onBack }) {
   ];
   const social=Object.entries(profile.social_links||{}).filter(([,url])=>typeof url==="string" && /^https:\/\//i.test(url));
   return <div className="page public-profile-page"><button className="text-back-button" onClick={onBack}><ArrowLeft size={16}/> Back to The Circle</button>
-    <section className="public-profile-card panel"><div className="public-profile-banner" style={media[profile.banner_url]?{backgroundImage:`url("${media[profile.banner_url]}")`}:{}}><span>JS REALITY · THE CIRCLE</span></div><div className="public-profile-intro"><div className="public-profile-avatar">{media[profile.avatar_url]?<img src={media[profile.avatar_url]} alt={`${profile.name} profile`}/>:String(profile.name||"?").slice(0,1).toUpperCase()}</div><div><div className="eyebrow">SEASON 3 CONTESTANT</div><h1>{profile.name}</h1><p>{profile.bio || ""}</p><small>@{profile.username}</small></div></div></section>
+    <section className="public-profile-card panel"><div className="public-profile-banner" style={media[profile.banner_url]?{backgroundImage:`url("${media[profile.banner_url]}")`}:{}}></div><div className="public-profile-intro"><div className="public-profile-avatar">{media[profile.avatar_url]?<img src={media[profile.avatar_url]} alt={`${profile.name} profile`}/>:String(profile.name||"?").slice(0,1).toUpperCase()}</div><div><h1>{profile.name}</h1><p>{profile.bio || ""}</p></div></div></section>
     {sections.map(([title,items])=>{const visible=items.filter(([,value])=>value!==null&&value!==undefined&&String(value).trim()!=="");return visible.length?<section className="public-profile-section panel" key={title}><h2>{title}</h2><div className="public-profile-facts">{visible.map(([label,value])=><div className="public-profile-fact" key={label}><span>{label}</span><p>{value}</p></div>)}</div></section>:null;})}
     {gallery.length>0&&<section className="public-profile-section panel"><h2>Photo gallery</h2><div className="public-profile-gallery">{gallery.map((url,i)=><button key={`${url}-${i}`} onClick={()=>setLightbox(url)}><img src={url} alt={`${profile.name} gallery ${i+1}`}/></button>)}</div></section>}
     {social.length>0&&<section className="public-profile-section panel"><h2>Find me online</h2><div className="public-profile-socials">{social.map(([key,url])=><a key={key} href={url} target="_blank" rel="noreferrer">{key === "x" ? "X / Twitter" : key[0].toUpperCase()+key.slice(1)}</a>)}</div></section>}
@@ -850,6 +850,48 @@ function ProductionPage({ onProductionFeedPost, feedPosts, feedLoading, feedErro
   const [seasonStatus, setSeasonStatus] = useState("preparing");
   const [castLocked, setCastLocked] = useState(false);
   const [launchedAt, setLaunchedAt] = useState(null);
+  const [midseasonContestants, setMidseasonContestants] = useState([]);
+  const [midseasonLoading, setMidseasonLoading] = useState(false);
+  const [midseasonBusy, setMidseasonBusy] = useState("");
+  const [midseasonError, setMidseasonError] = useState("");
+  const [midseasonNotice, setMidseasonNotice] = useState("");
+  const [midseasonSearch, setMidseasonSearch] = useState("");
+
+  // Load registered contestants who are eligible to join the live season.
+  const loadMidseasonContestants = async () => {
+    if (seasonStatus !== "live") return;
+    setMidseasonLoading(true);
+    setMidseasonError("");
+    const { data, error } = await supabase.rpc("production_get_available_midseason_contestants");
+    if (error) {
+      setMidseasonError(error.message || "Could not load available contestants.");
+      setMidseasonContestants([]);
+    } else {
+      setMidseasonContestants(Array.isArray(data) ? data : []);
+    }
+    setMidseasonLoading(false);
+  };
+
+  useEffect(() => {
+    if (seasonStatus === "live") loadMidseasonContestants();
+    else setMidseasonContestants([]);
+  }, [seasonStatus]);
+
+  const addMidseasonContestant = async (person) => {
+    if (!person?.user_id || midseasonBusy) return;
+    if (!window.confirm(`Add ${person.profile_name} to the live Circle season? They will join immediately, but will first take part in the next ranking round.`)) return;
+    setMidseasonBusy(person.user_id);
+    setMidseasonError("");
+    setMidseasonNotice("");
+    const { data, error } = await supabase.rpc("production_add_midseason_contestant", { p_user_id: person.user_id });
+    if (error) {
+      setMidseasonError(error.message || "Could not add this contestant.");
+    } else {
+      setMidseasonNotice(`${data?.profile_name || person.profile_name} has joined the live season. They will be included from the next ranking round.`);
+      await Promise.all([loadMidseasonContestants(), loadCast(), loadContestants()]);
+    }
+    setMidseasonBusy("");
+  };
 
   // Load the complete Production-only contestant list from the secure Edge Function.
   const loadContestants = async () => {
@@ -1669,6 +1711,31 @@ function ProductionPage({ onProductionFeedPost, feedPosts, feedLoading, feedErro
         </div>
       </section>
       </details>
+
+      {seasonStatus === "live" && <details className="production-accordion midseason-additions" open>
+        <summary><span>MID-SEASON CONTESTANT ADDITIONS</span><small>Add a registered contestant to the live Circle without changing the current ranking round.</small></summary>
+        <section className="panel production-compose midseason-panel">
+          <div className="section-heading">
+            <div><h2>Add a contestant to the live season</h2><p>New contestants join the Circle immediately and can access chats and their profile. They begin ranking in the next round.</p></div>
+            <span className="production-tag">LIVE SEASON</span>
+          </div>
+          <div className="midseason-info"><ShieldCheck size={18}/><span>Adding someone now will not change the participants or submission requirements of a ranking round that is already open.</span></div>
+          {midseasonNotice && <div className="contestant-notice success">{midseasonNotice}</div>}
+          {midseasonError && <div className="contestant-notice error">{midseasonError}</div>}
+          <div className="midseason-toolbar">
+            <label className="midseason-search"><Search size={17}/><input value={midseasonSearch} onChange={e=>setMidseasonSearch(e.target.value)} placeholder="Search available contestants..." /></label>
+            <button type="button" className="secondary-button" onClick={loadMidseasonContestants} disabled={midseasonLoading || Boolean(midseasonBusy)}><Radio size={15}/> Refresh list</button>
+          </div>
+          {midseasonLoading ? <div className="contestant-empty"><Users size={25}/><strong>Loading available contestants...</strong></div>
+            : midseasonContestants.filter(person => (person.profile_name || "").toLowerCase().includes(midseasonSearch.trim().toLowerCase()) || (person.username || "").toLowerCase().includes(midseasonSearch.trim().toLowerCase())).length === 0
+              ? <div className="contestant-empty"><Users size={25}/><strong>{midseasonContestants.length ? "No contestants match your search" : "No available contestants"}</strong><span>{midseasonContestants.length ? "Try another name." : "All active registered contestants are already in the season, or there are no eligible reserve accounts."}</span></div>
+              : <div className="midseason-roster">{midseasonContestants.filter(person => (person.profile_name || "").toLowerCase().includes(midseasonSearch.trim().toLowerCase()) || (person.username || "").toLowerCase().includes(midseasonSearch.trim().toLowerCase())).map(person => <div className="midseason-roster-row" key={person.user_id}>
+                  <div className="midseason-avatar">{person.avatar_url ? <img src={person.avatar_url} alt=""/> : <span>{(person.profile_name || "?").slice(0,1).toUpperCase()}</span>}</div>
+                  <div className="midseason-person-details"><strong>{person.profile_name || "Contestant"}</strong><small>{person.display_name || person.username ? `@${person.username || person.display_name}` : "Registered contestant"}</small></div>
+                  <button type="button" className="primary-button" onClick={()=>addMidseasonContestant(person)} disabled={Boolean(midseasonBusy)}><Plus size={16}/>{midseasonBusy === person.user_id ? "Adding..." : "ADD TO SEASON"}</button>
+                </div>)}</div>}
+        </section>
+      </details>}
 
       {/* Feed moderation and Production announcements have been removed from this page. */}
 

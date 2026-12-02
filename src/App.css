@@ -3217,3 +3217,27 @@ h1 {
   .ranking-open-controls { align-items:stretch; }
   .ranking-open-controls label,.ranking-open-controls select { width:100%; }
 }
+
+
+/* Mid-season contestant additions */
+.midseason-panel { margin-top: 0; }
+.midseason-info { display:flex; align-items:flex-start; gap:11px; padding:14px 16px; margin:16px 0 20px; border:1px solid #1b4651; border-radius:10px; background:#0c2630; color:#a7dce5; font-size:13px; line-height:1.55; }
+.midseason-info svg { flex:0 0 auto; color:#5bd8e8; margin-top:1px; }
+.midseason-toolbar { display:flex; align-items:center; gap:12px; margin:18px 0; }
+.midseason-search { display:flex; align-items:center; gap:10px; flex:1; max-width:460px; min-width:0; padding:0 13px; border:1px solid #2b384d; border-radius:9px; color:#91a0b4; }
+.midseason-search input { width:100%; min-width:0; padding:12px 0; border:0; outline:0; background:transparent; color:#edf3fc; }
+.midseason-roster { display:flex; flex-direction:column; }
+.midseason-roster-row { display:flex; align-items:center; gap:14px; padding:14px 0; border-top:1px solid #263247; }
+.midseason-avatar { width:48px; height:48px; flex:0 0 48px; display:grid; place-items:center; overflow:hidden; border-radius:50%; border:2px solid #35536b; background:#173449; color:#8ce5ee; font-weight:800; }
+.midseason-avatar img { width:100%; height:100%; object-fit:cover; }
+.midseason-person-details { display:flex; flex:1; min-width:0; flex-direction:column; gap:5px; }
+.midseason-person-details strong { color:#edf3fc; font-size:14px; }
+.midseason-person-details small { color:#8796aa; font-size:11px; }
+.midseason-roster-row .primary-button { white-space:nowrap; }
+@media(max-width:600px) {
+  .midseason-toolbar { align-items:stretch; flex-direction:column; }
+  .midseason-search { max-width:none; }
+  .midseason-roster-row { align-items:flex-start; flex-wrap:wrap; }
+  .midseason-person-details { padding-top:7px; }
+  .midseason-roster-row .primary-button { width:100%; justify-content:center; }
+}
