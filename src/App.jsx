@@ -236,7 +236,7 @@ function CircleFeed({ posts, loading, error, onPost, onDelete, onReact, isProduc
     <section className="circle-feed-section">
       <style>{`.feed-reactions{display:flex;align-items:center;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid var(--border,rgba(255,255,255,.12))}.feed-reaction-button{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border:1px solid var(--border,rgba(255,255,255,.18));border-radius:999px;background:transparent;color:inherit;cursor:pointer;font:inherit}.feed-reaction-button.selected{border-color:var(--accent,#8b7cff);background:rgba(139,124,255,.14)}.feed-reaction-button:disabled{cursor:not-allowed;opacity:.65}`}</style>
       <div className="section-heading"><div><div className="eyebrow">THE CIRCLE · SOCIAL FEED</div><h2>{isProduction ? "Circle Feed moderation" : "The Circle Feed"}</h2></div><span className="count-pill">{posts.length} posts</span></div>
-      {canPost && !isProduction && <div className="feed-composer panel">
+      {canPost && <div className="feed-composer panel">
         <label htmlFor="circle-feed-draft">Share something with the Circle</label>
         <textarea id="circle-feed-draft" value={draft} maxLength={500} onChange={(e) => setDraft(e.target.value)} placeholder="What's on your mind?" rows={3} />
         <div className="feed-compose-footer"><small>{draft.length}/500 characters</small><button className="primary-button" onClick={publish} disabled={!draft.trim() || busy}><Send size={16} />{busy ? "Posting..." : "Post to the Circle"}</button></div>
@@ -429,7 +429,16 @@ function ProductionCircleHome({ lobby, lobbyLoading, lobbyError, feedPosts, feed
             })}
           </div>}
     </section>
-    <CircleFeed posts={feedPosts} loading={feedLoading} error={feedError} onPost={async()=>({error:"Only Production announcements can be published here."})} onDelete={onDeleteFeedPost} onReact={onReactFeedPost} isProduction />
+    <CircleFeed
+  posts={feedPosts}
+  loading={feedLoading}
+  error={feedError}
+  onPost={onFeedPost}
+  onDelete={onDeleteFeedPost}
+  onReact={onReactFeedPost}
+  isProduction
+  canPost
+/>
   </div>;
 }
 
