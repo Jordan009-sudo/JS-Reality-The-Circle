@@ -396,7 +396,7 @@ function RankingCountdown({ isProduction }) {
   return <div className={`ranking-countdown ${remaining === 0 ? "expired" : ""}`} aria-live="polite"><span>{remaining === 0 ? "RANKINGS CLOSED" : "RANKINGS CLOSE IN"}</span><strong>{String(hours).padStart(2,"0")}:{String(minutes).padStart(2,"0")}:{String(seconds).padStart(2,"0")}</strong></div>;
 }
 
-function ProductionCircleHome({ lobby, lobbyLoading, lobbyError, feedPosts, feedLoading, feedError, onFeedPost, onDeleteFeedPost, onReactFeedPost }) {
+function ProductionCircleHome({ lobby, lobbyLoading, lobbyError, feedPosts, feedLoading, feedError, onFeedPost, onDeleteFeedPost, onReactFeedPost, onOpenProfile }) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const publish = async () => {
@@ -417,11 +417,16 @@ function ProductionCircleHome({ lobby, lobbyLoading, lobbyError, feedPosts, feed
         : lobbyError ? <div className="rating-alert error">We couldn't load the current cast: {lobbyError}</div>
         : !lobby?.is_live ? <div className="empty-state"><strong>Season 3 is not live</strong><span>The cast will appear here when the season is live.</span></div>
         : players.length === 0 ? <div className="empty-state"><strong>No contestants returned</strong><span>The public Circle lobby did not return any player profiles.</span></div>
-        : <div className="player-grid production-player-grid">
-            {players.map((player, index) => <article className="player-card panel" key={player.id || player.user_id || player.name || index}>
-              <div className={`player-cover cover-${["blue", "purple", "pink", "orange", "green", "teal"][index % 6]}`}><Avatar player={player} size="large" /></div>
-              <div className="player-card-body"><div className="player-card-name"><h3>{player.name || player.profile_name || "Contestant"}</h3></div><p className="player-bio">{player.bio || "No Circle bio added yet."}</p><span className={`player-status ${player.is_blocked ? "blocked" : ""}`}>{player.is_blocked ? "BLOCKED" : "IN THE CIRCLE"}</span></div>
-            </article>)}
+        : <div className="circle-roster-grid production-player-grid">
+            {players.map((player, index) => {
+              const playerName = player.name || player.profile_name || "Contestant";
+              const status = player.is_blocked ? "BLOCKED" : (player.is_influencer || player.isInfluencer || player.influencer_status === "influencer" || player.manual_influencer_status === "influencer") ? "INFLUENCER" : "SAFE";
+              return <article className="circle-roster-card" key={player.id || player.user_id || player.name || index}>
+                <button type="button" className="circle-roster-photo" onClick={() => player.username && onOpenProfile?.(player.username)} disabled={!player.username} aria-label={`View ${playerName}'s profile`}><Avatar player={player} size="large" /></button>
+                <button type="button" className="circle-roster-name" onClick={() => player.username && onOpenProfile?.(player.username)} disabled={!player.username}>{playerName}</button>
+                <span className={`circle-roster-status ${status.toLowerCase()}`}>{status}</span>
+              </article>;
+            })}
           </div>}
     </section>
     <CircleFeed posts={feedPosts} loading={feedLoading} error={feedError} onPost={async()=>({error:"Only Production announcements can be published here."})} onDelete={onDeleteFeedPost} onReact={onReactFeedPost} isProduction />
@@ -508,13 +513,15 @@ function InfluencersRoom({ isProduction }) {
       <div className="player-tools">
         
       </div>
-      <div className="player-grid">
-        {filtered.map((player, index) => <article className={`player-card panel ${player.is_me ? "my-circle-card" : ""}`} key={player.id || player.name}>
-          <button type="button" className={`player-cover cover-${["blue", "purple", "pink", "orange", "green", "teal"][index % 6]}`} onClick={() => player.username && onOpenProfile?.(player.username)} aria-label={`View ${player.name}'s profile`}><Avatar player={player} size="large" /></button>
-          <div className="player-card-body"><div className="player-card-name"><button type="button" className="player-profile-link" onClick={() => player.username && onOpenProfile?.(player.username)} disabled={!player.username}><h3>{player.name}</h3></button>{player.is_me && <span className="my-profile-label">YOU</span>}</div><p className="player-bio">{player.bio || "No Circle bio added yet."}</p><span className={`player-status ${player.is_blocked ? "blocked" : ""}`}>
-  {player.is_blocked ? "BLOCKED" : "IN THE CIRCLE"}
-</span></div>
-        </article>)}
+      <div className="circle-roster-grid">
+        {filtered.map((player) => {
+          const status = player.is_blocked ? "BLOCKED" : (player.is_influencer || player.isInfluencer || player.influencer_status === "influencer" || player.manual_influencer_status === "influencer") ? "INFLUENCER" : "SAFE";
+          return <article className={`circle-roster-card ${player.is_me ? "my-circle-card" : ""}`} key={player.id || player.name}>
+            <button type="button" className="circle-roster-photo" onClick={() => player.username && onOpenProfile?.(player.username)} disabled={!player.username} aria-label={`View ${player.name}'s profile`}><Avatar player={player} size="large" /></button>
+            <button type="button" className="circle-roster-name" onClick={() => player.username && onOpenProfile?.(player.username)} disabled={!player.username}>{player.name}</button>
+            <span className={`circle-roster-status ${status.toLowerCase()}`}>{status}</span>
+          </article>;
+        })}
       </div>
       {filtered.length === 0 && <div className="empty-state"><strong>No contestants found</strong><span>Try another name or filter.</span></div>}
     <CircleFeed
@@ -2267,7 +2274,7 @@ const page = useMemo(() => {
       ) : null;
 
     default:
-      if (isProduction) return <ProductionCircleHome lobby={circleLobby} lobbyLoading={lobbyLoading} lobbyError={lobbyError} feedPosts={feedPosts} feedLoading={feedLoading} feedError={feedError} onFeedPost={createProductionFeedPost} onDeleteFeedPost={deleteCircleFeedPost} onReactFeedPost={reactToCircleFeedPost} />;
+      if (isProduction) return <ProductionCircleHome lobby={circleLobby} lobbyLoading={lobbyLoading} lobbyError={lobbyError} feedPosts={feedPosts} feedLoading={feedLoading} feedError={feedError} onFeedPost={createProductionFeedPost} onDeleteFeedPost={deleteCircleFeedPost} onReactFeedPost={reactToCircleFeedPost} onOpenProfile={openPublicProfile} />;
       return isContestant
         ? <CirclePage lobby={circleLobby} loading={lobbyLoading} error={lobbyError} setActiveTab={setActiveTab} onOpenProfile={openPublicProfile} feedPosts={feedPosts} feedLoading={feedLoading} feedError={feedError} onFeedPost={createContestantFeedPost} onDeleteFeedPost={deleteCircleFeedPost} onReactFeedPost={reactToCircleFeedPost} />
         : <CirclePage isSpectator={isSpectator || isProduction} lobby={circleLobby} loading={lobbyLoading} error={lobbyError} setActiveTab={setActiveTab} onOpenProfile={openPublicProfile} feedPosts={feedPosts} feedLoading={feedLoading} feedError={feedError} onFeedPost={createContestantFeedPost} onDeleteFeedPost={deleteCircleFeedPost} onReactFeedPost={reactToCircleFeedPost} />;
@@ -2307,13 +2314,7 @@ const page = useMemo(() => {
     </button>
   )}
 
-  <button
-    className="icon-button notification-button"
-    aria-label="Notifications"
-  >
-    <Bell size={22} />
-    <i />
-  </button>
+
 
   {!isSpectator && (
     <button
