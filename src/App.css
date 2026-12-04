@@ -3343,3 +3343,143 @@ h1 {
   .circle-roster-name { font-size: 10px; }
   .circle-roster-status { font-size: 7px; padding: 3px 4px; }
 }
+
+/* RANKING SUBMISSION TRACKER */
+.ranking-submission-tracker {
+  margin-top: 22px;
+  padding: 18px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 14px;
+}
+
+.ranking-tracker-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.ranking-tracker-heading h4 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.ranking-tracker-heading strong {
+  font-size: 13px;
+  color: #d6b76a;
+}
+
+.ranking-submission-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 9px;
+}
+
+.ranking-submission-person {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 10px;
+  min-width: 0;
+}
+
+.ranking-submission-person-info {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.ranking-submission-person-info img,
+.ranking-submission-avatar {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.ranking-submission-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(214, 183, 106, 0.15);
+  color: #d6b76a;
+  font-weight: 700;
+}
+
+.ranking-submission-person-info > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ranking-submission-status {
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+}
+
+.ranking-submission-status.submitted {
+  color: #43cf83;
+}
+
+.ranking-submission-status.not-submitted {
+  color: #ff6b6b;
+}
+
+@media (max-width: 600px) {
+  .ranking-submission-tracker {
+    padding: 13px;
+  }
+
+  .ranking-submission-list {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+/* MOBILE CHAT — FIXED WINDOW WITH INTERNAL MESSAGE SCROLL */
+@media screen and (max-width: 760px) {
+  .chat-page .persistent-chat-layout.mobile-chat-open {
+    height: calc(100dvh - 230px) !important;
+    min-height: 0 !important;
+    max-height: calc(100dvh - 230px) !important;
+    flex: 0 0 auto !important;
+  }
+
+  .chat-page .persistent-chat-layout .conversation {
+    height: 100% !important;
+    min-height: 0 !important;
+    max-height: 100% !important;
+    flex: 1 1 auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+  }
+
+  .chat-page .persistent-chat-layout .conversation-header {
+    flex: 0 0 auto !important;
+  }
+
+  .chat-page .persistent-chat-layout .message-list {
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+  }
+
+  .chat-page .persistent-chat-layout .composer-area {
+    flex: 0 0 auto !important;
+  }
+}

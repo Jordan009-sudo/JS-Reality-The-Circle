@@ -412,7 +412,7 @@ function ProductionCircleHome({ lobby, lobbyLoading, lobbyError, feedPosts, feed
     <div className="eyebrow">JS REALITY · SEASON 03</div><h1 className="hero-title">The Circle</h1>
     <p className="hero-subtitle">Production view · Current Season 3 cast and Circle Feed.</p>
     <section className="panel circle-ratings-card production-cast-panel">
-      <div className="section-heading"><div><h2>Meet your Circle</h2><p>Current Season 3 contestants and their Circle profiles.</p></div><span className="count-pill">{players.length} contestants</span></div>
+      <div className="section-heading"><div><h2>Contestants</h2></div><span className="count-pill">{players.length} contestants</span></div>
       {lobbyLoading ? <div className="empty-state"><strong>Loading the current cast...</strong><span>Retrieving contestant profiles.</span></div>
         : lobbyError ? <div className="rating-alert error">We couldn't load the current cast: {lobbyError}</div>
         : !lobby?.is_live ? <div className="empty-state"><strong>Season 3 is not live</strong><span>The cast will appear here when the season is live.</span></div>
@@ -750,7 +750,38 @@ function ProductionRatings({ seasonStatus }) {
     <div className="section-heading"><div><div className="eyebrow">GAME MANAGEMENT</div><h2>Rankings &amp; Influencers</h2><p>Open rankings, monitor submissions, close the round and reveal the full leaderboard when ready.</p></div><span className="production-tag">PRODUCTION ONLY</span></div>
     {loading ? <div className="empty-state"><strong>Loading rankings...</strong></div> : <>
       <div className="ratings-admin-summary"><div><strong>{data?.active_cast_count || 0}</strong><span>Active cast members</span></div><div><strong>{openRound ? `${openRound.submitted_count}/${openRound.required_count}` : "—"}</strong><span>Submitted</span></div><div><strong>{latest?.round_number || "—"}</strong><span>Latest round</span></div></div>
-      {openRound ? <div className="ratings-round-card"><div><span className="rating-status open">ROUND {openRound.round_number} · OPEN</span><h3>Rankings are underway</h3><p>{openRound.submitted_count} of {openRound.required_count} contestants have submitted.</p><p className="ranking-deadline-text">Deadline: {openRound.deadline_at ? new Date(openRound.deadline_at).toLocaleString() : "Not set"}</p></div><button className="primary-button" disabled={busy} onClick={() => close(openRound.id)}>{busy ? "Please wait..." : "Close submissions & calculate results"}</button><small>You can close submissions at any time. Any missing submissions will not count.</small></div>
+      {openRound ? <div className="ratings-round-card"><div><span className="rating-status open">ROUND {openRound.round_number} · OPEN</span><h3>Rankings are underway</h3><p>{openRound.submitted_count} of {openRound.required_count} contestants have submitted.</p><p className="ranking-deadline-text">Deadline: {openRound.deadline_at ? new Date(openRound.deadline_at).toLocaleString() : "Not set"}</p>
+
+<div className="ranking-submission-tracker">
+  <div className="ranking-tracker-heading">
+    <h4>Contestant submissions</h4>
+    <strong>
+      {openRound.submitted_count}/{openRound.required_count} submitted
+    </strong>
+  </div>
+
+  <div className="ranking-submission-list">
+    {(openRound.submission_statuses || []).map(person => (
+      <div className="ranking-submission-person" key={person.user_id}>
+        <div className="ranking-submission-person-info">
+          {person.avatar_url ? (
+            <img src={person.avatar_url} alt="" />
+          ) : (
+            <div className="ranking-submission-avatar">
+              {person.profile_name?.charAt(0)?.toUpperCase()}
+            </div>
+          )}
+          <span>{person.profile_name}</span>
+        </div>
+
+        <span className={`ranking-submission-status ${person.submitted ? "submitted" : "not-submitted"}`}>
+          {person.submitted ? "✓ SUBMITTED" : "✕ NOT SUBMITTED"}
+        </span>
+      </div>
+    ))}
+  </div>
+</div>
+</div><button className="primary-button" disabled={busy} onClick={() => close(openRound.id)}>{busy ? "Please wait..." : "Close submissions & calculate results"}</button><small>You can close submissions at any time. Any missing submissions will not count.</small></div>
       : closedRound ? <div className="ratings-round-card"><div><span className="rating-status">ROUND {closedRound.round_number} · CLOSED</span><h3>Results are ready</h3><p>Submissions are closed. The results are hidden from contestants until you reveal them.</p></div><button className="primary-button" disabled={busy} onClick={() => reveal(closedRound.id)}>{busy ? "Please wait..." : "Reveal results & Influencers"}</button></div>
       : <div className="ratings-round-card"><div><h3>{data?.active_cast_count >= 2 ? "Ready to open rankings?" : "At least two active cast members are required."}</h3><p>Contestants rank every other active contestant. First place receives the most points; last place receives one point.</p>{seasonStatus !== "live" && <small className="ratings-prerequisite">Season 3 must be launched before rankings can start.</small>}</div><div className="ranking-open-controls"><label>Ranking duration<select value={duration} onChange={e => setDuration(Number(e.target.value))}><option value={1}>1 hour</option><option value={2}>2 hours</option><option value={6}>6 hours</option><option value={12}>12 hours</option><option value={24}>24 hours</option><option value={36}>36 hours</option><option value={48}>48 hours</option><option value={72}>72 hours</option><option value={168}>7 days</option></select></label><button className="primary-button" disabled={busy || (data?.active_cast_count || 0) < 2 || seasonStatus !== "live"} onClick={start}>{busy ? "Opening..." : "Open ranking round"}</button></div></div>}
       {latest?.status === "published" && <div className="admin-influencers"><h3>Round {latest.round_number} · Final leaderboard</h3><div className="ranking-results-list">{(latest.results || []).map(p => <div className={`ranking-result-row ${p.final_position <= 2 ? "influencer-result-row" : ""}`} key={p.user_id}><strong className="ranking-result-position">#{p.final_position}</strong><span>{p.profile_name}</span><strong>{p.total_points} pts</strong></div>)}</div><p className="ranking-top-two-note">The top two contestants are this round's Influencers.</p></div>}
@@ -1447,33 +1478,15 @@ function ProductionPage({ onProductionFeedPost, feedPosts, feedLoading, feedErro
         </section>
       </details>
 
-      <div className="production-warning">
-        <ShieldCheck size={20} />
-        <span>
-          Production controls. Account creation is handled securely
-          by Supabase.
-        </span>
-      </div>
+      
 
       <div className="production-grid">
 
-        <div className="production-stat panel">
-          <Users />
-          <strong>{createdContestants.length}</strong>
-          <span>Contestant profiles</span>
-        </div>
+      
 
-        <div className="production-stat panel">
-          <Crown />
-          <strong>02</strong>
-          <span>Influencers per ratings</span>
-        </div>
+        
 
-        <div className="production-stat panel">
-          <Star />
-          <strong>01</strong>
-          <span>Current round</span>
-        </div>
+        
 
       </div>
 
