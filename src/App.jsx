@@ -9,6 +9,15 @@ import {
 } from "lucide-react";
 import "./App.css";
 import { supabase } from './lib/supabase'
+async function sendDiscordNotification(message) {
+  const { error } = await supabase.functions.invoke("discord-notify", {
+    body: { message },
+  });
+
+  if (error) {
+    console.error("Discord notification failed:", error);
+  }
+}
 
 const navItems = [
   { id: "circle", label: "Circle", icon: Home },
@@ -453,7 +462,32 @@ function InfluencersRoom({ isProduction }) {
   useEffect(()=>{load();const t=setInterval(load,4000);return()=>clearInterval(t);},[isProduction]);
   const send=async()=>{if(!draft.trim()||busy)return;setBusy(true);const {error}=await supabase.rpc("send_influencers_room_message",{p_content:draft.trim()});if(error)setError(error.message);else{setDraft("");await load();}setBusy(false);};
   const vote=async()=>{if(!target||busy)return;setBusy(true);setError("");const {error}=await supabase.rpc("submit_influencer_block_vote",{p_target_user_id:target});if(error)setError(error.message);else{setNotice("Your block decision has been submitted.");await load();}setBusy(false);};
-  const confirm=async()=>{if(!state?.decision?.id||busy)return;if(!window.confirm("Confirm the Influencers’ agreed blocking decision?"))return;setBusy(true);const {error}=await supabase.rpc("production_confirm_influencer_block",{p_decision_id:state.decision.id});if(error)setError(error.message);else{setNotice("The Influencers’ decision has been confirmed by Production.");await load();}setBusy(false);};
+const confirm = async () => {
+  if (!state?.decision?.id || busy) return;
+
+  if (!window.confirm("Confirm the Influencers’ agreed blocking decision?")) return;
+
+  setBusy(true);
+
+  const { error } = await supabase.rpc(
+    "production_confirm_influencer_block",
+    { p_decision_id: state.decision.id }
+  );
+
+  if (error) {
+    setError(error.message);
+  } else {
+    setNotice("The Influencers’ decision has been confirmed by Production.");
+
+    await sendDiscordNotification(
+      "🚫 **A CONTESTANT HAS BEEN BLOCKED!**\n\nThe Influencers have made their decision. A contestant has been blocked from The Circle!"
+    );
+
+    await load();
+  }
+
+  setBusy(false);
+};
   const influencers=state?.influencers||[];
   return <div className="page narrow-page"><div className="eyebrow">THE CIRCLE · PRIVATE ROOM</div><h1 className="hero-title">Influencers’ Room</h1><p className="hero-subtitle">A private space for the current Influencers to discuss their blocking decision.</p>
     {error&&<div className="rating-alert error">{error}</div>}{notice&&<div className="rating-success">{notice}</div>}
@@ -732,18 +766,51 @@ function ProductionRatings({ seasonStatus }) {
   };
   useEffect(() => { load(); const timer = window.setInterval(load, 5000); return () => window.clearInterval(timer); }, []);
   const start = async () => {
-    setBusy(true); setError(""); setNotice("");
-    const { error } = await supabase.rpc("production_start_rating_round", { p_duration_hours: Number(duration) });
-    if (error) setError(error.message); else { setNotice(`A new ranking round is open for ${duration} hours.`); await load(); }
-    setBusy(false);
-  };
+  setBusy(true);
+  setError("");
+  setNotice("");
+
+  const { error } = await supabase.rpc("production_start_rating_round");
+
+  if (error) {
+    setError(error.message);
+  } else {
+    setNotice("A new ratings round is now open.");
+
+    await sendDiscordNotification(
+      "📊 **RANKINGS ARE NOW OPEN!**\n\nHead to The Circle and submit your ratings!"
+    );
+
+    await load();
+  }
+
+  setBusy(false);
+};
   const close = async id => {
-    if (!window.confirm("Close submissions and calculate the complete leaderboard? Any contestants who have not submitted will be left out of the points calculation.")) return;
-    setBusy(true); setError(""); setNotice("");
-    const { error } = await supabase.rpc("production_close_rating_round", { p_round_id: id });
-    if (error) setError(error.message); else { setNotice("Submissions closed. The leaderboard is calculated but remains hidden from contestants until you reveal it."); await load(); }
-    setBusy(false);
-  };
+  if (!window.confirm("Close ratings and calculate the two Influencers? Contestants will no longer be able to submit ratings.")) return;
+
+  setBusy(true);
+  setError("");
+  setNotice("");
+
+  const { error } = await supabase.rpc("production_close_rating_round", {
+    p_round_id: id
+  });
+
+  if (error) {
+    setError(error.message);
+  } else {
+    setNotice("Ratings closed. The two Influencers have been revealed to the Circle.");
+
+    await sendDiscordNotification(
+      "🔒 **RANKINGS ARE NOW CLOSED!**\n\nThe results are in and the **NEW INFLUENCERS** have been revealed! Head to The Circle to see the results."
+    );
+
+    await load();
+  }
+
+  setBusy(false);
+};
   const reveal = async id => {
     if (!window.confirm("Reveal the full ranking results and announce the top two Influencers to the Circle?")) return;
     setBusy(true); setError(""); setNotice("");
