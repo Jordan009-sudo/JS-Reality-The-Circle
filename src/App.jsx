@@ -1186,7 +1186,8 @@ function ProductionPage({ onProductionFeedPost, feedPosts, feedLoading, feedErro
         avatarUrl: person.avatar_url || "",
         isActive: person.is_active,
         isSeasonBlocked: person.is_season_blocked || false,
-        manualInfluencerStatus: person.manual_influencer_status || null,
+manualInfluencerStatus: person.manual_influencer_status || null,
+isCurrentInfluencer: person.is_current_influencer || false,
       })));
     } catch (error) {
       console.error("Contestant list error:", error);
@@ -1407,6 +1408,65 @@ function ProductionPage({ onProductionFeedPost, feedPosts, feedLoading, feedErro
     }
   };
 
+  const setContestantSeasonStatus = async (person, newStatus) => {
+  const currentStatus = person.isSeasonBlocked
+    ? "blocked"
+    : person.manualInfluencerStatus === "influencer"
+      ? "influencer"
+      : person.manualInfluencerStatus === "contestant"
+        ? "safe"
+        : person.isCurrentInfluencer
+          ? "influencer"
+          : "safe";
+
+  if (newStatus === currentStatus) return;
+
+  const statusNames = {
+    safe: "Safe",
+    influencer: "Influencer",
+    blocked: "Blocked",
+  };
+
+  if (!window.confirm(
+    `Change ${person.profileName}'s status from ${statusNames[currentStatus]} to ${statusNames[newStatus]}?`
+  )) return;
+
+  setManagementBusy(person.userId);
+  setNotice("");
+
+  try {
+    if (newStatus === "blocked") {
+      await callContestantManager({
+        action: "block_season",
+        userId: person.userId,
+      });
+    } else {
+      if (person.isSeasonBlocked) {
+        await callContestantManager({
+          action: "unblock_season",
+          userId: person.userId,
+        });
+      }
+
+      await callContestantManager({
+        action: newStatus === "influencer"
+          ? "promote_influencer"
+          : "demote_influencer",
+        userId: person.userId,
+      });
+    }
+
+    setNotice(`${person.profileName} is now ${statusNames[newStatus]}.`);
+    setNoticeType("success");
+    await loadContestants();
+  } catch (error) {
+    setNotice(error.message || "Could not update contestant status.");
+    setNoticeType("error");
+  } finally {
+    setManagementBusy("");
+  }
+};
+
   const submitPasswordReset = async (e) => {
     e.preventDefault();
     if (!passwordTarget) return;
@@ -1523,6 +1583,69 @@ function ProductionPage({ onProductionFeedPost, feedPosts, feedLoading, feedErro
         .production-status-note{display:inline-block;font-size:10px!important;font-weight:800;letter-spacing:.06em}
         .production-status-note.blocked{color:#f87171}.production-status-note.influencer{color:#c4a7ff}.production-status-note.contestant{color:#67d6a3}
         .contestant-management-actions{flex-wrap:wrap}
+        /* Season status selector */
+.contestant-season-status-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: #aab6c8;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.contestant-season-status-control select {
+  appearance: none;
+  background: #111827;
+  color: #e5e7eb;
+  border: 1px solid #303b4d;
+  border-radius: 8px;
+  padding: 10px 34px 10px 13px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  outline: none;
+  transition: border-color .2s, background .2s;
+}
+
+.contestant-season-status-control select:hover {
+  background: #182235;
+  border-color: #c5a45b;
+}
+
+.contestant-season-status-control select:focus {
+  border-color: #c5a45b;
+  box-shadow: 0 0 0 2px rgba(197,164,91,.15);
+}
+
+.contestant-season-status-control option {
+  background: #111827;
+  color: #e5e7eb;
+}
+
+/* Dark website scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #343d4b #080d16;
+}
+
+*::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+
+*::-webkit-scrollbar-track {
+  background: #080d16;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: #343d4b;
+  border-radius: 10px;
+  border: 2px solid #080d16;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: #505d70;
+}
       `}</style>
       <div className="eyebrow">
         RESTRICTED AREA · ADMINISTRATORS ONLY
@@ -1768,9 +1891,21 @@ function ProductionPage({ onProductionFeedPost, feedPosts, feedLoading, feedErro
                     <strong>{person.profileName}</strong>
                     <small>@{person.username}</small>
                     <small>Real identity: {person.realName}</small>
-                    {person.isSeasonBlocked && <small className="production-status-note blocked">BLOCKED FROM CURRENT SEASON</small>}
-                    {person.manualInfluencerStatus === "influencer" && <small className="production-status-note influencer">MANUAL INFLUENCER</small>}
-                    {person.manualInfluencerStatus === "contestant" && <small className="production-status-note contestant">MANUAL CONTESTANT OVERRIDE</small>}
+                    <small className={`production-status-note ${
+  person.isSeasonBlocked
+    ? "blocked"
+    : person.manualInfluencerStatus === "influencer" ||
+      (!person.manualInfluencerStatus && person.isCurrentInfluencer)
+      ? "influencer"
+      : "contestant"
+}`}>
+  {person.isSeasonBlocked
+    ? "BLOCKED"
+    : person.manualInfluencerStatus === "influencer" ||
+      (!person.manualInfluencerStatus && person.isCurrentInfluencer)
+      ? "INFLUENCER"
+      : "SAFE"}
+</small>
                   </div>
                   <span className="contestant-active-tag">
                     {person.isActive === false ? "INACTIVE" : "ACTIVE"}
@@ -1797,15 +1932,30 @@ function ProductionPage({ onProductionFeedPost, feedPosts, feedLoading, feedErro
                     {person.isActive === false ? <UserCheck size={15} /> : <UserX size={15} />}
                     {person.isActive === false ? "Reactivate account" : "Deactivate account"}
                   </button>
-                  <button type="button" className={person.isSeasonBlocked ? "secondary-button" : "danger-button secondary-button"} disabled={managementBusy === person.userId} onClick={() => manageSeasonStatus(person, person.isSeasonBlocked ? "unblock_season" : "block_season")}>
-                    {person.isSeasonBlocked ? "Unblock season" : "Block from season"}
-                  </button>
-                  <button type="button" className="secondary-button" disabled={managementBusy === person.userId} onClick={() => manageSeasonStatus(person, "promote_influencer")}>
-                    <Crown size={15} /> Make Influencer
-                  </button>
-                  <button type="button" className="secondary-button" disabled={managementBusy === person.userId} onClick={() => manageSeasonStatus(person, "demote_influencer")}>
-                    <Users size={15} /> Make Contestant
-                  </button>
+                  <label className="contestant-season-status-control">
+  <span>Season status</span>
+  <select
+    value={
+      person.isSeasonBlocked
+        ? "blocked"
+        : person.manualInfluencerStatus === "influencer"
+          ? "influencer"
+          : person.manualInfluencerStatus === "contestant"
+            ? "safe"
+            : person.isCurrentInfluencer
+              ? "influencer"
+              : "safe"
+    }
+    disabled={managementBusy === person.userId}
+    onChange={(e) =>
+      setContestantSeasonStatus(person, e.target.value)
+    }
+  >
+    <option value="safe">Safe</option>
+    <option value="influencer">Influencer</option>
+    <option value="blocked">Blocked</option>
+  </select>
+</label>
                 </div>
 
                 {editingContestant?.userId === person.userId && (

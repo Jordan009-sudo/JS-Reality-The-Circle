@@ -3324,7 +3324,7 @@ h1 {
   max-width: 100%;
   padding: 3px 5px;
   border-radius: 5px;
-  font-size: 8px;
+  font-size: 11px;
   font-weight: 900;
   letter-spacing: .045em;
   line-height: 1.1;
@@ -3482,4 +3482,29 @@ h1 {
   .chat-page .persistent-chat-layout .composer-area {
     flex: 0 0 auto !important;
   }
+}
+
+/* Global dark scrollbar for all JS REALITY pages */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #343d4b #080d16;
+}
+
+*::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+
+*::-webkit-scrollbar-track {
+  background: #080d16;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: #343d4b;
+  border-radius: 10px;
+  border: 2px solid #080d16;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: #505d70;
 }
