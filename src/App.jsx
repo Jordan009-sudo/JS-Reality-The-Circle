@@ -309,9 +309,9 @@ function CircleRatings() {
       if (data?.status === "open" && !data.submitted) {
         setRanking(old => {
           const players = data.players || [];
-          const oldIds = old.map(p => p.user_id).join(",");
-          const newIds = players.map(p => p.user_id).join(",");
-          return oldIds === newIds && old.length === players.length ? old : players;
+const oldIds = old.map(p => p.user_id).sort().join(",");
+const newIds = players.map(p => p.user_id).sort().join(",");
+return oldIds === newIds && old.length === players.length ? old : players;
         });
       }
     }
@@ -429,7 +429,13 @@ function ProductionCircleHome({ lobby, lobbyLoading, lobbyError, feedPosts, feed
         : <div className="circle-roster-grid production-player-grid">
             {players.map((player, index) => {
               const playerName = player.name || player.profile_name || "Contestant";
-              const status = player.is_blocked ? "BLOCKED" : (player.is_influencer || player.isInfluencer || player.influencer_status === "influencer" || player.manual_influencer_status === "influencer") ? "INFLUENCER" : "SAFE";
+              const manualStatus = String(player.manual_influencer_status || player.manualInfluencerStatus || "").toLowerCase();
+              const isInfluencer = manualStatus === "contestant" || manualStatus === "safe"
+                ? false
+                : manualStatus === "influencer"
+                  ? true
+                  : Boolean(player.is_influencer || player.isInfluencer || player.influencer_status === "influencer");
+              const status = player.is_blocked ? "BLOCKED" : isInfluencer ? "INFLUENCER" : "SAFE";
               return <article className="circle-roster-card" key={player.id || player.user_id || player.name || index}>
                 <button type="button" className="circle-roster-photo" onClick={() => player.username && onOpenProfile?.(player.username)} disabled={!player.username} aria-label={`View ${playerName}'s profile`}><Avatar player={player} size="large" /></button>
                 <button type="button" className="circle-roster-name" onClick={() => player.username && onOpenProfile?.(player.username)} disabled={!player.username}>{playerName}</button>
@@ -456,51 +462,151 @@ function RankingsPage({ isProduction }) {
 }
 
 function InfluencersRoom({ isProduction }) {
-  const [state,setState]=useState(null); const [messages,setMessages]=useState([]); const [draft,setDraft]=useState("");
-  const [target,setTarget]=useState(""); const [busy,setBusy]=useState(false); const [error,setError]=useState(""); const [notice,setNotice]=useState("");
-  const load=async()=>{ const {data,error}=await supabase.rpc(isProduction?"production_get_influencers_room":"get_influencers_room_state"); if(error){setError(error.message);return;} setError("");setState(data||{});setMessages(data?.messages||[]); };
-  useEffect(()=>{load();const t=setInterval(load,4000);return()=>clearInterval(t);},[isProduction]);
-  const send=async()=>{if(!draft.trim()||busy)return;setBusy(true);const {error}=await supabase.rpc("send_influencers_room_message",{p_content:draft.trim()});if(error)setError(error.message);else{setDraft("");await load();}setBusy(false);};
-  const vote=async()=>{if(!target||busy)return;setBusy(true);setError("");const {error}=await supabase.rpc("submit_influencer_block_vote",{p_target_user_id:target});if(error)setError(error.message);else{setNotice("Your block decision has been submitted.");await load();}setBusy(false);};
-const confirm = async () => {
-  if (!state?.decision?.id || busy) return;
+  const [state,setState]=useState(null);
+  const [messages,setMessages]=useState([]);
+  const [draft,setDraft]=useState("");
+  const [picks,setPicks]=useState([]);
+  const [selectedTargets,setSelectedTargets]=useState({});
+  const [currentUserId,setCurrentUserId]=useState(null);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  const [notice,setNotice]=useState("");
 
-  if (!window.confirm("Confirm the Influencers’ agreed blocking decision?")) return;
+  const load=async()=>{
+    const {data,error}=await supabase.rpc(isProduction?"production_get_influencers_room":"get_influencers_room_state");
+    if(error){setError(error.message);return;}
+    setError("");
+    setState(data||{});
+    setMessages(data?.messages||[]);
 
-  setBusy(true);
+    if(isProduction || data?.is_influencer){
+      const {data:pickRows,error:pickError}=await supabase.rpc("get_influencer_block_picks");
+      if(pickError){setError(pickError.message);return;}
+      const rows=Array.isArray(pickRows)?pickRows:[];
+      setPicks(rows);
+      setSelectedTargets(old=>{
+        const next={...old};
+        rows.forEach(row=>{
+          if(next[row.influencer_user_id]===undefined) next[row.influencer_user_id]=row.target_user_id;
+        });
+        return next;
+      });
+    } else {
+      setPicks([]);
+    }
+  };
 
-  const { error } = await supabase.rpc(
-    "production_confirm_influencer_block",
-    { p_decision_id: state.decision.id }
-  );
+  useEffect(()=>{
+    supabase.auth.getUser().then(({data})=>setCurrentUserId(data?.user?.id||null));
+    load();
+    const t=setInterval(load,4000);
+    return()=>clearInterval(t);
+  },[isProduction]);
 
-  if (error) {
-    setError(error.message);
-  } else {
-    setNotice("The Influencers’ decision has been confirmed by Production.");
+  const send=async()=>{
+    if(!draft.trim()||busy)return;
+    setBusy(true);
+    const {error}=await supabase.rpc("send_influencers_room_message",{p_content:draft.trim()});
+    if(error)setError(error.message);
+    else{setDraft("");await load();}
+    setBusy(false);
+  };
 
-    await sendDiscordNotification(
-      "🚫 **A CONTESTANT HAS BEEN BLOCKED!**\n\nThe Influencers have made their decision. A contestant has been blocked from The Circle!"
+  const vote=async()=>{
+    const target=selectedTargets[currentUserId];
+    if(!target||busy)return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    const {error}=await supabase.rpc("submit_influencer_block_vote",{p_target_user_id:target});
+    if(error)setError(error.message);
+    else{setNotice("Your pick has been saved. Both Influencers can see the selections.");await load();}
+    setBusy(false);
+  };
+
+  const confirm = async () => {
+    if (!state?.decision?.id || busy) return;
+    if (!window.confirm("Confirm the Influencers’ agreed blocking decision?")) return;
+    setBusy(true);
+    const { error } = await supabase.rpc(
+      "production_confirm_influencer_block",
+      { p_decision_id: state.decision.id }
     );
+    if (error) {
+      setError(error.message);
+    } else {
+      setNotice("The Influencers’ decision has been confirmed by Production.");
+      await sendDiscordNotification(
+        "🚫 **A CONTESTANT HAS BEEN BLOCKED!**\n\nThe Influencers have made their decision. A contestant has been blocked from The Circle!"
+      );
+      await load();
+    }
+    setBusy(false);
+  };
 
-    await load();
-  }
-
-  setBusy(false);
-};
   const influencers=state?.influencers||[];
-  return <div className="page narrow-page"><div className="eyebrow">THE CIRCLE · PRIVATE ROOM</div><h1 className="hero-title">Influencers’ Room</h1><p className="hero-subtitle">A private space for the current Influencers to discuss their blocking decision.</p>
-    {error&&<div className="rating-alert error">{error}</div>}{notice&&<div className="rating-success">{notice}</div>}
+  const eligibleTargets=state?.eligible_targets||[];
+  const decisionLocked=["pending_confirmation","confirmed"].includes(state?.decision?.status);
+
+  return <div className="page narrow-page">
+    <div className="eyebrow">THE CIRCLE · PRIVATE ROOM</div>
+    <h1 className="hero-title">Influencers’ Room</h1>
+    <p className="hero-subtitle">A private space for the current Influencers to discuss their blocking decision.</p>
+    {error&&<div className="rating-alert error">{error}</div>}
+    {notice&&<div className="rating-success">{notice}</div>}
     {!state?.available || (!isProduction && !state?.is_influencer) ? <section className="panel circle-ratings-card"><h2>{state?.available ? "Influencers only" : "The room is closed"}</h2><p>{state?.available ? "This private room is only visible to the two current Influencers." : "The Influencers’ Room opens once the ratings results have been published."}</p></section> : <>
-      <section className="panel circle-ratings-card"><div className="rating-heading"><h2>{isProduction?"Production · Room monitoring":"Current Influencers"}</h2><span className="rating-status published">PRIVATE</span></div><div className="influencer-result-grid">{influencers.map((p,i)=><div className="influencer-result" key={p.user_id}><Crown/><span>INFLUENCER {i+1}</span><strong>{p.profile_name}</strong></div>)}</div>
-      <div className="influencer-room-messages">{messages.map(m=><article className="message contestant-message" key={m.id}><div className="message-meta"><strong>{m.profile_name}</strong><time>{new Date(m.created_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</time></div><p>{m.content}</p></article>)}{!messages.length&&<div className="empty-state"><strong>No messages yet</strong><span>Start the discussion.</span></div>}</div>
-      {!isProduction&&state.is_influencer&&<div className="composer influencer-room-composer"><input value={draft} maxLength={1000} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>e.key==="Enter"&&send()} placeholder="Discuss your decision..."/><button className="send-button" onClick={send} disabled={!draft.trim()||busy}><Send size={17}/></button></div>}
-      {isProduction&&<div className="influencer-production-review"><h3>Blocking decision</h3>{state.decision?<><p>Agreed target: <strong>{state.decision.target_profile_name||"Contestant"}</strong></p><p>Status: <strong>{state.decision.status}</strong></p>{state.decision.status==="pending_confirmation"&&<button className="primary-button" disabled={busy} onClick={confirm}>Confirm blocking decision</button>}</>:<p>The Influencers have not agreed on a blocking decision yet.</p>}</div>}
-      {!isProduction&&state.is_influencer&&<div className="influencer-block-vote"><h3>Agree on who to block</h3><p>Both Influencers must select the same contestant. Production will then review and confirm the decision.</p><select value={target} onChange={e=>setTarget(e.target.value)}><option value="">Choose a contestant...</option>{(state.eligible_targets||[]).map(p=><option key={p.user_id} value={p.user_id}>{p.profile_name}</option>)}</select><button className="primary-button" disabled={!target||busy||state.decision?.status==="pending_confirmation"||state.decision?.status==="confirmed"} onClick={vote}>BLOCK</button></div>}
-      </section></>}
+      <section className="panel circle-ratings-card">
+        <div className="rating-heading"><h2>{isProduction?"Production · Room monitoring":"Current Influencers"}</h2><span className="rating-status published">PRIVATE</span></div>
+        <div className="influencer-result-grid">{influencers.map((p,i)=><div className="influencer-result" key={p.user_id}><Crown/><span>INFLUENCER {i+1}</span><strong>{p.profile_name}</strong></div>)}</div>
+
+        <div className="influencer-room-messages">{messages.map(m=><article className="message contestant-message" key={m.id}><div className="message-meta"><strong>{m.profile_name}</strong><time>{new Date(m.created_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</time></div><p>{m.content}</p></article>)}{!messages.length&&<div className="empty-state"><strong>No messages yet</strong><span>Start the discussion.</span></div>}</div>
+        {!isProduction&&state.is_influencer&&<div className="composer influencer-room-composer"><input value={draft} maxLength={1000} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>e.key==="Enter"&&send()} placeholder="Discuss your decision..."/><button className="send-button" onClick={send} disabled={!draft.trim()||busy}><Send size={17}/></button></div>}
+
+        <div className="influencer-block-vote influencer-two-picks">
+          <h3>Blocking picks</h3>
+          <p>Each Influencer chooses one contestant. Both picks are visible here. The block only goes to Production when both picks match.</p>
+          <div className="influencer-pick-grid">
+            {influencers.map((influencer,index)=>{
+              const savedPick=picks.find(p=>p.influencer_user_id===influencer.user_id);
+              const isOwnPick=currentUserId===influencer.user_id;
+              const selected=selectedTargets[influencer.user_id]||savedPick?.target_user_id||"";
+              return <div className="influencer-pick-card" key={influencer.user_id}>
+                <div className="influencer-pick-card-heading"><Crown size={18}/><span>INFLUENCER {index+1}</span></div>
+                <strong className="influencer-pick-name">{influencer.profile_name}</strong>
+                {isOwnPick ? <>
+                  <label htmlFor={`influencer-pick-${influencer.user_id}`}>Your blocking pick</label>
+                  <select id={`influencer-pick-${influencer.user_id}`} value={selected} disabled={busy||decisionLocked} onChange={e=>setSelectedTargets(old=>({...old,[influencer.user_id]:e.target.value}))}>
+                    <option value="">Choose a contestant...</option>
+                    {eligibleTargets.map(p=><option key={p.user_id} value={p.user_id}>{p.profile_name}</option>)}
+                  </select>
+                  <button type="button" className="primary-button" disabled={!selected||busy||decisionLocked} onClick={vote}>{savedPick?"Update my pick":"Save my pick"}</button>
+                </> : <div className="influencer-pick-status">{savedPick ? <><small>SELECTED CONTESTANT</small><strong>{savedPick.target_name}</strong></> : <span>Waiting for {influencer.profile_name} to choose...</span>}</div>}
+              </div>;
+            })}
+          </div>
+          {picks.length===2&&picks[0].target_user_id===picks[1].target_user_id&&<div className="rating-success">Both Influencers have selected {picks[0].target_name}. Awaiting Production confirmation.</div>}
+        </div>
+
+        {isProduction&&<div className="influencer-production-review"><h3>Production review</h3>{state.decision?<><p>Agreed target: <strong>{state.decision.target_profile_name||"Contestant"}</strong></p><p>Status: <strong>{state.decision.status}</strong></p>{state.decision.status==="pending_confirmation"&&<button className="primary-button" disabled={busy} onClick={confirm}>Confirm blocking decision</button>}</>:<p>The Influencers have not agreed on a blocking decision yet.</p>}</div>}
+      </section>
+    </>}
+    <style>{`
+      .influencer-two-picks{margin-top:22px}
+      .influencer-pick-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:16px}
+      .influencer-pick-card{display:flex;flex-direction:column;gap:10px;min-width:0;padding:17px;border:1px solid rgba(139,124,255,.24);border-radius:15px;background:linear-gradient(155deg,rgba(139,124,255,.09),rgba(12,20,34,.8))}
+      .influencer-pick-card-heading{display:flex;align-items:center;gap:8px;color:#b8aaff;font-size:10px;font-weight:900;letter-spacing:.1em}
+      .influencer-pick-name{font-size:16px}
+      .influencer-pick-card label{font-size:11px;color:var(--muted,#9baac0);font-weight:750}
+      .influencer-pick-card select{width:100%;min-height:43px;padding:0 10px;border:1px solid var(--border,rgba(255,255,255,.16));border-radius:9px;background:#101b2b;color:inherit;font:inherit}
+      .influencer-pick-card .primary-button{width:100%;justify-content:center}
+      .influencer-pick-status{display:flex;flex-direction:column;justify-content:center;gap:6px;min-height:75px;padding:12px;border-radius:10px;background:rgba(255,255,255,.04)}
+      .influencer-pick-status small{font-size:9px;font-weight:900;letter-spacing:.1em;color:#9baac0}
+      .influencer-pick-status strong{font-size:17px}
+      .influencer-pick-status span{font-size:12px;color:#9baac0}
+      @media(max-width:600px){.influencer-pick-grid{grid-template-columns:1fr}}
+    `}</style>
   </div>;
 }
-
 
  function CirclePage({ lobby, loading, error, isSpectator, setActiveTab, onOpenProfile, feedPosts, feedLoading, feedError, onFeedPost, onDeleteFeedPost, onReactFeedPost }) {
   const [search, setSearch] = useState("");
@@ -558,7 +664,13 @@ const confirm = async () => {
       </div>
       <div className="circle-roster-grid">
         {filtered.map((player) => {
-          const status = player.is_blocked ? "BLOCKED" : (player.is_influencer || player.isInfluencer || player.influencer_status === "influencer" || player.manual_influencer_status === "influencer") ? "INFLUENCER" : "SAFE";
+          const manualStatus = String(player.manual_influencer_status || player.manualInfluencerStatus || "").toLowerCase();
+          const isInfluencer = manualStatus === "contestant" || manualStatus === "safe"
+            ? false
+              : manualStatus === "influencer"
+                ? true
+                  : Boolean(player.is_influencer || player.isInfluencer || player.influencer_status === "influencer");
+          const status = player.is_blocked ? "BLOCKED" : isInfluencer ? "INFLUENCER" : "SAFE";
           return <article className={`circle-roster-card ${player.is_me ? "my-circle-card" : ""}`} key={player.id || player.name}>
             <button type="button" className="circle-roster-photo" onClick={() => player.username && onOpenProfile?.(player.username)} disabled={!player.username} aria-label={`View ${player.name}'s profile`}><Avatar player={player} size="large" /></button>
             <button type="button" className="circle-roster-name" onClick={() => player.username && onOpenProfile?.(player.username)} disabled={!player.username}>{player.name}</button>
@@ -2576,6 +2688,9 @@ const page = useMemo(() => {
       {navItems.map(({ id, label, icon: Icon }) => {
   // Public spectators can view the Circle and read-only Group Chat.
   if (isSpectator && id !== "circle" && id !== "chats") return null;
+
+  // Production accounts do not use the contestant profile editor.
+  if (isProduction && id === "profile") return null;
 
   // Contestants must never see the Production dashboard.
   if (isContestant && id === "production") return null;
