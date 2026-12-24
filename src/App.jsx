@@ -79,6 +79,15 @@ function ChatPage({ isProduction, isSpectator = false, session }) {
     if(result.error) setError(result.error.message);
     else setMessages(Array.isArray(result.data)?result.data:[]);
   };
+  const loadPeople = async () => {
+    if (isSpectator || !session?.user?.id) return;
+    const { data, error } = await supabase.rpc("get_chat_people");
+    if (error) {
+      console.warn("Could not refresh chat presence:", error.message);
+      return;
+    }
+    setPeople(Array.isArray(data) ? data : []);
+  };
   const loadUnreadCounts=async()=>{
     if(isSpectator)return;
     const {data,error}=await supabase.rpc("get_chat_unread_counts");
@@ -95,6 +104,27 @@ function ChatPage({ isProduction, isSpectator = false, session }) {
     window.dispatchEvent(new Event("chat-unread-updated"));
   };
   useEffect(()=>{let alive=true;const start=async()=>{setLoading(true);setError("");const c = await supabase.rpc("get_chat_conversations");if(!alive)return;if(c.error)setError(c.error.message);else{const rows=(Array.isArray(c.data)?c.data:[]).filter(r=>!isSpectator || r.kind==="group");setConversations(rows);setActiveConversation(rows.find(r=>r.kind==="group")?.id||null);}if(!isSpectator){const p=await supabase.rpc("get_chat_people");if(!alive)return;if(p.error)setError(p.error.message);else setPeople(Array.isArray(p.data)?p.data:[]);}if(alive)setLoading(false);};start();return()=>{alive=false;};},[session?.user?.id,isSpectator]);
+  // Keep the signed-in user's presence alive and refresh other contestants' status.
+  useEffect(()=>{
+    if (isSpectator || !session?.user?.id) return;
+    let alive = true;
+    const heartbeat = async () => {
+      const { error } = await supabase.rpc("update_chat_presence");
+      if (error) console.warn("Could not update chat presence:", error.message);
+      if (alive) await loadPeople();
+    };
+    heartbeat();
+    const heartbeatTimer = window.setInterval(heartbeat, 30000);
+    const refreshTimer = window.setInterval(loadPeople, 15000);
+    const onVisible = () => { if (document.visibilityState === "visible") heartbeat(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      alive = false;
+      window.clearInterval(heartbeatTimer);
+      window.clearInterval(refreshTimer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [session?.user?.id, isSpectator]);
   useEffect(()=>{if(activeConversation)loadMessages(activeConversation);else setMessages([]);},[activeConversation,conversations]);
   useEffect(()=>{
     if(isSpectator)return;
@@ -154,9 +184,11 @@ function ChatPage({ isProduction, isSpectator = false, session }) {
   };
   const remove=async id=>{const {error}=await supabase.rpc("delete_chat_message",{p_message_id:id});if(error)setError(error.message);else await loadMessages(activeConversation);};
   const active=conversations.find(c=>c.id===activeConversation);
+  const activePrivatePerson = active?.kind === "private" ? people.find(p => p.profile_name === active.title) : null;
+  const onlineDot = (online) => <span aria-label={online ? "Online" : "Offline"} title={online ? "Online" : "Offline"} style={{display:"inline-block",width:9,height:9,borderRadius:"50%",background:online?"#35d477":"#718096",boxShadow:online?"0 0 0 3px rgba(53,212,119,.13)":"none",flex:"none"}} />;
   return <div className="page chat-page"><div className="page-heading"><div></div></div>
     <div className={`chat-layout persistent-chat-layout ${mobileChatOpen?"mobile-chat-open":"mobile-chat-list"}`}><aside className="chat-sidebar panel"><div className="chat-sidebar-title"><strong>Messages</strong></div>
-      {conversations.map(c=><button key={c.id} className={`chat-choice ${activeConversation===c.id?"active":""}`} onClick={()=>{setActiveConversation(c.id);setMobileChatOpen(true);}}><span className="chat-choice-icon">{c.kind==="group"||c.kind==="private_group"?<Users size={19}/>:<MessageCircle size={19}/>}</span><span className="chat-choice-copy"><strong>{c.title}</strong><small>{c.kind==="private"?"Private conversation":c.kind==="private_group"?"Private group chat": "Season 3 contestants"}</small></span>{!isSpectator&&(unreadCounts[c.id]||0)>0&&<span className="chat-unread-badge" style={{flex:"none",minWidth:20,height:20,padding:"0 6px",display:"inline-flex",alignItems:"center",justifyContent:"center",borderRadius:999,background:"#e5485d",color:"#fff",fontSize:10,fontWeight:900,boxShadow:"0 0 0 2px rgba(10,18,30,.9)"}}>{unreadCounts[c.id]>99?"99+":unreadCounts[c.id]}</span>}</button>)}
+      {conversations.map(c=><button key={c.id} className={`chat-choice ${activeConversation===c.id?"active":""}`} onClick={()=>{setActiveConversation(c.id);setMobileChatOpen(true);}}><span className="chat-choice-icon">{c.kind==="group"||c.kind==="private_group"?<Users size={19}/>:<MessageCircle size={19}/>}</span><span className="chat-choice-copy"><strong>{c.title}</strong><small>{c.kind==="private"?"Private conversation":c.kind==="private_group"?"Private group chat": "Season 3 contestants"}</small></span>{c.kind==="private" && onlineDot(Boolean(people.find(p=>p.profile_name===c.title)?.is_online))}{!isSpectator&&(unreadCounts[c.id]||0)>0&&<span className="chat-unread-badge" style={{flex:"none",minWidth:20,height:20,padding:"0 6px",display:"inline-flex",alignItems:"center",justifyContent:"center",borderRadius:999,background:"#e5485d",color:"#fff",fontSize:10,fontWeight:900,boxShadow:"0 0 0 2px rgba(10,18,30,.9)"}}>{unreadCounts[c.id]>99?"99+":unreadCounts[c.id]}</span>}</button>)}
       {!isSpectator && !isProduction && <div className="private-group-create">
         <style>{`
           .private-group-create{margin:12px 0 18px}
@@ -208,8 +240,8 @@ function ChatPage({ isProduction, isSpectator = false, session }) {
           </button>
         </div>}
       </div>}
-      {!isSpectator && <><div className="sidebar-label">START A PRIVATE CHAT</div>{people.map(p=><button key={p.user_id} className="chat-choice" onClick={()=>openPrivate(p)}><Avatar player={{name:p.profile_name,avatar_url:p.avatar_url}} size="small"/><span className="chat-choice-copy"><strong>{p.profile_name}</strong><small>Message privately</small></span></button>)}</>}</aside>
-      <section className={`conversation panel ${mobileChatOpen?"mobile-conversation-visible":""}`}><header className="conversation-header"><button className="chat-back-button" onClick={()=>setMobileChatOpen(false)} aria-label="Back to conversations"><ArrowLeft size={21}/></button>{active?.kind==="private"?<Avatar player={{name:active.title,avatar_url:active.avatar_url||people.find(p=>p.profile_name===active.title)?.avatar_url}} size="small"/>:<div className="conversation-title-icon"><MessageCircle size={21}/></div>}<div className="conversation-title"><strong>{active?.title||"Conversations"}</strong><small>{active?.kind==="private"?"Private conversation":active?.kind==="private_group"?"Private group chat":active?.kind==="group"?"Season 3 contestants":"Conversation"}</small></div>{active?.kind==="private_group"&&<button type="button" className="secondary-button" onClick={()=>setShowMembers(v=>!v)} style={{marginLeft:"auto",whiteSpace:"nowrap"}}>{showMembers?"HIDE MEMBERS":`MEMBERS (${conversationMembers.length})`}</button>}<span className="live-pill"><span/> LIVE</span></header>
+      {!isSpectator && <><div className="sidebar-label">START A PRIVATE CHAT</div>{people.map(p=><button key={p.user_id} className="chat-choice" onClick={()=>openPrivate(p)}><Avatar player={{name:p.profile_name,avatar_url:p.avatar_url}} size="small"/><span className="chat-choice-copy"><strong>{p.profile_name}</strong><small>Message privately</small></span>{onlineDot(Boolean(p.is_online))}</button>)}</>}</aside>
+      <section className={`conversation panel ${mobileChatOpen?"mobile-conversation-visible":""}`}><header className="conversation-header"><button className="chat-back-button" onClick={()=>setMobileChatOpen(false)} aria-label="Back to conversations"><ArrowLeft size={21}/></button>{active?.kind==="private"?<Avatar player={{name:active.title,avatar_url:active.avatar_url||people.find(p=>p.profile_name===active.title)?.avatar_url}} size="small"/>:<div className="conversation-title-icon"><MessageCircle size={21}/></div>}<div className="conversation-title"><strong>{active?.title||"Conversations"}</strong><small>{active?.kind==="private"?"Private conversation":active?.kind==="private_group"?"Private group chat":active?.kind==="group"?"Season 3 contestants":"Conversation"}</small></div>{active?.kind==="private" && onlineDot(Boolean(activePrivatePerson?.is_online))}{active?.kind==="private_group"&&<button type="button" className="secondary-button" onClick={()=>setShowMembers(v=>!v)} style={{marginLeft:"auto",whiteSpace:"nowrap"}}>{showMembers?"HIDE MEMBERS":`MEMBERS (${conversationMembers.length})`}</button>}<span className="live-pill"><span/> LIVE</span></header>
         {active?.kind==="private_group"&&showMembers&&<div className="chat-members-panel" style={{display:"flex",alignItems:"center",gap:12,flexWrap:"wrap",padding:"12px 18px",borderBottom:"1px solid rgba(255,255,255,.08)"}}><strong style={{fontSize:12,letterSpacing:".08em"}}>GROUP MEMBERS</strong>{membersLoading?<span>Loading...</span>:conversationMembers.map(member=><div key={member.user_id} style={{display:"flex",alignItems:"center",gap:7}}><Avatar player={{name:member.profile_name,avatar_url:member.avatar_url}} size="small"/><span style={{fontSize:13}}>{member.profile_name}</span></div>)}</div>}
         <div className="message-list">{loading?<div className="empty-state"><strong>Loading messages...</strong></div>:messages.map(m=><article key={m.id} className={`message ${m.is_production?"production-message":"contestant-message"}`}>{m.is_production?<div className="production-message-top"><Avatar player={{name:m.sender_name||"JS REALITY",avatar_url:m.sender_avatar_url||m.author_avatar_url}} size="small"/><strong>{m.sender_name||m.author_name||"JS REALITY"}</strong><span className="production-tag">PRODUCTION</span><time>{new Date(m.created_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</time></div>:<div className="message-meta"><span className="message-author"><Avatar player={{name:m.sender_name||"Contestant",avatar_url:m.sender_avatar_url}} size="small"/><strong>{m.sender_name||"Contestant"}</strong></span><time>{new Date(m.created_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</time></div>}<p>{m.content}</p>{isProduction&&<button className="icon-button danger-button" onClick={()=>remove(m.id)} aria-label="Delete message"><Trash2 size={15}/></button>}</article>)}
         {!loading&&messages.length===0&&<div className="empty-state"><MessageCircle size={28}/><strong>No messages yet</strong><span>Start the conversation.</span></div>}</div>
