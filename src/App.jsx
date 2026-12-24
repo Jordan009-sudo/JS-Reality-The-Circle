@@ -1189,6 +1189,94 @@ function ProductionIdentity() {
   );
 }
 
+function ProductionControlRoom({ onProductionFeedPost, feedPosts, feedLoading, feedError, onDeleteFeedPost, onReactFeedPost }) {
+  const sections = [
+    { id: "overview", label: "Overview", icon: Home },
+    { id: "activity", label: "Activity", icon: Radio },
+    { id: "announcements", label: "Announcements", icon: Megaphone },
+    { id: "history", label: "Event History", icon: CalendarDays },
+    { id: "emergency", label: "Emergency Controls", icon: LockKeyhole },
+    { id: "hall", label: "Hall of Fame", icon: Trophy },
+    { id: "tools", label: "Existing Tools", icon: Settings },
+  ];
+  const [section, setSection] = useState("overview");
+  const [activity, setActivity] = useState([]);
+  const [events, setEvents] = useState([]);
+  const [announcements, setAnnouncements] = useState([]);
+  const [winners, setWinners] = useState([]);
+  const [controls, setControls] = useState({ season_paused: false, voting_frozen: false, posting_disabled: false });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [filter, setFilter] = useState("all");
+  const [winnerForm, setWinnerForm] = useState({ season_name: "", winner_name: "", runner_up: "", year: String(new Date().getFullYear()), notes: "" });
+  const [announcementForm, setAnnouncementForm] = useState({ title: "", content: "", scheduled_for: "" });
+  const [eventForm, setEventForm] = useState({ event_type: "Production update", description: "" });
+
+  const refresh = async () => {
+    setError("");
+    const [a, e, n, w, c] = await Promise.all([
+      supabase.rpc("production_get_control_room_activity"),
+      supabase.from("production_event_history").select("*").order("created_at", { ascending: false }).limit(30),
+      supabase.from("production_announcements").select("*").order("created_at", { ascending: false }).limit(30),
+      supabase.from("production_hall_of_fame").select("*").order("year", { ascending: false }).order("created_at", { ascending: false }),
+      supabase.from("production_emergency_controls").select("control_key, enabled")
+    ]);
+    if (a.error) setError(a.error.message);
+    else setActivity(Array.isArray(a.data) ? a.data : []);
+    if (e.error) setError(old => old || e.error.message); else setEvents(e.data || []);
+    if (n.error) setError(old => old || n.error.message); else setAnnouncements(n.data || []);
+    if (w.error) setError(old => old || w.error.message); else setWinners(w.data || []);
+    if (!c.error && c.data) setControls(old => ({ ...old, ...Object.fromEntries(c.data.map(row => [row.control_key, row.enabled])) }));
+  };
+  useEffect(() => { refresh(); const timer = window.setInterval(refresh, 30000); return () => window.clearInterval(timer); }, []);
+
+  const addWinner = async (event) => {
+    event.preventDefault(); setBusy(true); setError(""); setNotice("");
+    const { error: saveError } = await supabase.from("production_hall_of_fame").insert({ ...winnerForm, year: Number(winnerForm.year) });
+    if (saveError) setError(saveError.message); else { setWinnerForm({ season_name: "", winner_name: "", runner_up: "", year: String(new Date().getFullYear()), notes: "" }); setNotice("Hall of Fame entry added."); await refresh(); }
+    setBusy(false);
+  };
+  const deleteWinner = async (id) => { if (!window.confirm("Delete this Hall of Fame entry?")) return; const { error: e } = await supabase.from("production_hall_of_fame").delete().eq("id", id); if (e) setError(e.message); else await refresh(); };
+  const addAnnouncement = async (event) => {
+    event.preventDefault(); setBusy(true); setError(""); setNotice("");
+    const { error: e } = await supabase.from("production_announcements").insert({ title: announcementForm.title, content: announcementForm.content, scheduled_for: announcementForm.scheduled_for ? new Date(announcementForm.scheduled_for).toISOString() : null, status: announcementForm.scheduled_for ? "scheduled" : "draft" });
+    if (e) setError(e.message); else { setAnnouncementForm({ title: "", content: "", scheduled_for: "" }); setNotice("Announcement saved. Scheduled announcements are queued for publishing."); await refresh(); }
+    setBusy(false);
+  };
+  const addEvent = async (event) => {
+    event.preventDefault(); setBusy(true); setError("");
+    const { error: e } = await supabase.from("production_event_history").insert({ event_type: eventForm.event_type, description: eventForm.description });
+    if (e) setError(e.message); else { setEventForm({ event_type: "Production update", description: "" }); setNotice("Event added to the history."); await refresh(); }
+    setBusy(false);
+  };
+  const toggleControl = async (key) => {
+    const next = !controls[key]; setControls(old => ({ ...old, [key]: next }));
+    const { error: e } = await supabase.from("production_emergency_controls").upsert({ control_key: key, enabled: next }, { onConflict: "control_key" });
+    if (e) { setControls(old => ({ ...old, [key]: !next })); setError(e.message); }
+    else setNotice(`${key.replaceAll("_", " ")} ${next ? "enabled" : "disabled"}.`);
+  };
+  const filteredActivity = activity.filter(row => filter === "all" || (filter === "online" && row.is_online) || (filter === "offline" && !row.is_online) || (filter === "inactive" && !row.is_online) || (filter === "blocked" && row.account_status === "blocked") || (filter === "eliminated" && row.account_status === "eliminated"));
+  const onlineCount = activity.filter(row => row.is_online).length;
+  const card = { background: "var(--panel, #101827)", border: "1px solid var(--line, #263548)", borderRadius: 16, padding: 18 };
+  const field = { width: "100%", padding: "12px 14px", borderRadius: 10, border: "1px solid var(--line, #334155)", background: "var(--input, #0b1220)", color: "inherit", boxSizing: "border-box" };
+  const action = { border: 0, borderRadius: 10, padding: "11px 15px", cursor: "pointer", fontWeight: 700 };
+  const formatDate = value => value ? new Date(value).toLocaleString() : "Never recorded";
+
+  return <div className="page production-control-room">
+    <div className="hero-row" style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:16,flexWrap:"wrap"}}><div><div className="eyebrow">JS REALITY · PRODUCTION</div><h1 className="hero-title">Production Control Room</h1><p className="hero-subtitle">Season operations, contestant activity and production management.</p></div><button className="secondary-button" onClick={refresh}><Radio size={16}/> Refresh dashboard</button></div>
+    <div style={{display:"flex",gap:8,overflowX:"auto",padding:"12px 0 18px"}}>{sections.map(item => { const Icon = item.icon; return <button key={item.id} onClick={()=>setSection(item.id)} className={section===item.id?"primary-button":"secondary-button"} style={{whiteSpace:"nowrap",display:"inline-flex",alignItems:"center",gap:8}}><Icon size={16}/>{item.label}</button>; })}</div>
+    {error && <div className="rating-alert error">{error}</div>}{notice && <div className="rating-success">{notice}</div>}
+    {section === "overview" && <><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(170px,1fr))",gap:12,marginBottom:18}}><div style={card}><div className="eyebrow">CONTESTANTS TRACKED</div><h2>{activity.length}</h2></div><div style={card}><div className="eyebrow">ONLINE NOW</div><h2 style={{color:"#22c55e"}}>{onlineCount}</h2></div><div style={card}><div className="eyebrow">OFFLINE</div><h2>{Math.max(0,activity.length-onlineCount)}</h2></div><div style={card}><div className="eyebrow">HALL OF FAME</div><h2>{winners.length}</h2></div></div><div style={card}><h2>Live activity</h2>{activity.slice(0,8).map(row=><div key={row.user_id} style={{display:"flex",alignItems:"center",gap:10,padding:"10px 0",borderBottom:"1px solid var(--line, #263548)"}}><span style={{width:10,height:10,borderRadius:"50%",background:row.is_online?"#22c55e":"#64748b",boxShadow:row.is_online?"0 0 9px #22c55e":"none"}}/><strong style={{flex:1}}>{row.profile_name}</strong><small>{row.is_online?"Online":`Last seen ${formatDate(row.last_seen_at)}`}</small></div>)}</div></>}
+    {section === "activity" && <div style={card}><div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center",flexWrap:"wrap"}}><h2>Contestant activity</h2><select style={field} value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">All contestants</option><option value="online">Online</option><option value="offline">Offline</option><option value="inactive">Inactive</option><option value="blocked">Blocked</option><option value="eliminated">Eliminated</option></select></div><div style={{overflowX:"auto"}}><table className="production-table" style={{width:"100%",minWidth:760}}><thead><tr><th>Contestant</th><th>Status</th><th>Last login</th><th>Last activity</th><th>Unread</th></tr></thead><tbody>{filteredActivity.map(row=><tr key={row.user_id}><td><strong>{row.profile_name}</strong></td><td><span style={{color:row.is_online?"#22c55e":"#94a3b8"}}>● {row.is_online?"Online":row.account_status||"Offline"}</span></td><td>{formatDate(row.last_login_at)}</td><td>{formatDate(row.last_seen_at)}</td><td>{row.unread_count||0}</td></tr>)}</tbody></table></div></div>}
+    {section === "announcements" && <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(280px,1fr))",gap:16}}><form style={card} onSubmit={addAnnouncement}><h2>Prepare announcement</h2><label>Title<input style={field} required value={announcementForm.title} onChange={e=>setAnnouncementForm({...announcementForm,title:e.target.value})}/></label><label>Message<textarea style={field} required rows={5} value={announcementForm.content} onChange={e=>setAnnouncementForm({...announcementForm,content:e.target.value})}/></label><label>Schedule for (optional)<input style={field} type="datetime-local" value={announcementForm.scheduled_for} onChange={e=>setAnnouncementForm({...announcementForm,scheduled_for:e.target.value})}/></label><button disabled={busy} style={action} className="primary-button">Save announcement</button></form><div style={card}><h2>Announcement queue</h2>{announcements.map(item=><div key={item.id} style={{padding:"12px 0",borderBottom:"1px solid var(--line, #263548)"}}><strong>{item.title}</strong><p>{item.content}</p><small>{item.status} · {item.scheduled_for?formatDate(item.scheduled_for):"Not scheduled"}</small></div>)}</div></div>}
+    {section === "history" && <div style={{display:"grid",gridTemplateColumns:"minmax(240px,0.8fr) minmax(300px,1.2fr)",gap:16}}><form style={card} onSubmit={addEvent}><h2>Record an event</h2><label>Event type<select style={field} value={eventForm.event_type} onChange={e=>setEventForm({...eventForm,event_type:e.target.value})}>{["Block","Influencer decision","Challenge","Eviction","Season update","Production update"].map(v=><option key={v}>{v}</option>)}</select></label><label>Details<textarea style={field} required rows={5} value={eventForm.description} onChange={e=>setEventForm({...eventForm,description:e.target.value})}/></label><button disabled={busy} className="primary-button" style={action}>Add to history</button></form><div style={card}><h2>Event history</h2>{events.map(item=><article key={item.id} style={{padding:"12px 0",borderBottom:"1px solid var(--line, #263548)"}}><strong>{item.event_type}</strong><p>{item.description}</p><small>{formatDate(item.created_at)}</small></article>)}</div></div>}
+    {section === "emergency" && <div style={card}><h2>Emergency controls</h2><p>These switches save the production state. Enforcement in voting, posting and game actions must be connected to the corresponding database functions before treating them as hard locks.</p>{[["season_paused","Pause season"],["voting_frozen","Freeze voting"],["posting_disabled","Temporarily disable posting"]].map(([key,label])=><div key={key} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"15px 0",borderBottom:"1px solid var(--line, #263548)"}}><div><strong>{label}</strong><div><small>{controls[key]?"Currently enabled":"Currently disabled"}</small></div></div><button style={action} className={controls[key]?"danger-button":"secondary-button"} onClick={()=>toggleControl(key)}>{controls[key]?"Turn off":"Turn on"}</button></div>)}</div>}
+    {section === "hall" && <div style={{display:"grid",gridTemplateColumns:"minmax(260px,0.8fr) minmax(300px,1.2fr)",gap:16}}><form style={card} onSubmit={addWinner}><h2>Add a winner</h2><label>Season<input style={field} required value={winnerForm.season_name} onChange={e=>setWinnerForm({...winnerForm,season_name:e.target.value})}/></label><label>Winner<input style={field} required value={winnerForm.winner_name} onChange={e=>setWinnerForm({...winnerForm,winner_name:e.target.value})}/></label><label>Runner-up<input style={field} value={winnerForm.runner_up} onChange={e=>setWinnerForm({...winnerForm,runner_up:e.target.value})}/></label><label>Year<input style={field} type="number" min="2000" max="2100" value={winnerForm.year} onChange={e=>setWinnerForm({...winnerForm,year:e.target.value})}/></label><label>Notes<textarea style={field} rows={3} value={winnerForm.notes} onChange={e=>setWinnerForm({...winnerForm,notes:e.target.value})}/></label><button disabled={busy} className="primary-button" style={action}>Add to Hall of Fame</button></form><div style={card}><h2>Hall of Fame</h2>{winners.map(item=><article key={item.id} style={{display:"flex",justifyContent:"space-between",gap:12,padding:"14px 0",borderBottom:"1px solid var(--line, #263548)"}}><div><div className="eyebrow">{item.year} · {item.season_name}</div><h3>{item.winner_name}</h3>{item.runner_up&&<p>Runner-up: {item.runner_up}</p>}{item.notes&&<small>{item.notes}</small>}</div><button className="secondary-button" onClick={()=>deleteWinner(item.id)} aria-label="Delete entry"><Trash2 size={16}/></button></article>)}</div></div>}
+    {section === "tools" && <ProductionPage onProductionFeedPost={onProductionFeedPost} feedPosts={feedPosts} feedLoading={feedLoading} feedError={feedError} onDeleteFeedPost={onDeleteFeedPost} onReactFeedPost={onReactFeedPost}/>}
+  </div>;
+}
+
 function ProductionPage({ onProductionFeedPost, feedPosts, feedLoading, feedError, onDeleteFeedPost, onReactFeedPost }) {
   const [notice, setNotice] = useState("");
   const [noticeType, setNoticeType] = useState("success");
@@ -2650,7 +2738,7 @@ const page = useMemo(() => {
 
     case "production":
       return isProduction ? (
-        <ProductionPage
+        <ProductionControlRoom
           onProductionFeedPost={createProductionFeedPost}
           feedPosts={feedPosts}
           feedLoading={feedLoading}
