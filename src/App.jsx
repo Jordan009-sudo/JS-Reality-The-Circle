@@ -26,7 +26,7 @@ const navItems = [
   { id: "profile", label: "Profile", icon: UserRound },
   { id: "rankings", label: "Rankings", icon: Trophy },
   { id: "influencers", label: "Influencers’ Room", icon: Crown },
-
+  
   { id: "production", label: "Production", icon: ShieldCheck },
 ];
 
@@ -217,45 +217,20 @@ function ChatPage({ isProduction, isSpectator = false, session }) {
       </section></div>{error&&<div className="contestant-notice error chat-error">{error}</div>}</div>;
 }
 
-function CircleFeed({ posts, loading, error, onPost, onDelete, onReact, isProduction = false, canPost = false, userId = null }) {
+function CircleFeed({ posts, loading, error, onPost, onDelete, onReact, isProduction = false, canPost = false }) {
   const [draft, setDraft] = useState("");
-  const [selectedImage, setSelectedImage] = useState(null);
-  const [imagePreview, setImagePreview] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [reactionBusy, setReactionBusy] = useState(null);
-  const [imageUrls, setImageUrls] = useState({});
-
-  useEffect(() => {
-    let alive = true;
-    const resolveImages = async () => {
-      const entries = await Promise.all((posts || []).filter(post => post.image_path).map(async post => {
-        const { data, error } = await supabase.storage
-          .from("circle-feed-media")
-          .createSignedUrl(post.image_path, 3600);
-        return [String(post.id), error ? "" : (data?.signedUrl || "")];
-      }));
-      if (alive) setImageUrls(Object.fromEntries(entries));
-    };
-    resolveImages();
-    return () => { alive = false; };
-  }, [posts]);
-
-  useEffect(() => {
-    if (!selectedImage) { setImagePreview(""); return; }
-    const url = URL.createObjectURL(selectedImage);
-    setImagePreview(url);
-    return () => URL.revokeObjectURL(url);
-  }, [selectedImage]);
 
   const publish = async () => {
     const content = draft.trim();
-    if ((!content && !selectedImage) || busy) return;
+    if (!content || busy) return;
     setBusy(true);
     setNotice("");
-    const result = await onPost(content, selectedImage);
+    const result = await onPost(content);
     if (result?.error) setNotice(result.error);
-    else { setDraft(""); setSelectedImage(null); }
+    else setDraft("");
     setBusy(false);
   };
 
@@ -270,17 +245,12 @@ function CircleFeed({ posts, loading, error, onPost, onDelete, onReact, isProduc
 
   return (
     <section className="circle-feed-section">
-      <style>{`.feed-reactions{display:flex;align-items:center;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid var(--border,rgba(255,255,255,.12))}.feed-reaction-button{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border:1px solid var(--border,rgba(255,255,255,.18));border-radius:999px;background:transparent;color:inherit;cursor:pointer;font:inherit}.feed-reaction-button.selected{border-color:var(--accent,#8b7cff);background:rgba(139,124,255,.14)}.feed-reaction-button:disabled{cursor:not-allowed;opacity:.65}.feed-post-image-wrap{width:100%;max-width:560px;margin:12px auto 0;overflow:hidden;border-radius:14px;background:rgba(0,0,0,.12)}.feed-post-image{display:block;width:100%;height:auto;max-height: min(68vh, 680px);object-fit:contain;margin:0 auto}@media (max-width:640px){.feed-post-image-wrap{max-width:100%}.feed-post-image{max-height:70vh}}.feed-image-preview{position:relative;margin-top:12px;max-width:360px}.feed-image-preview img{display:block;width:100%;max-height:280px;object-fit:contain;border-radius:12px}.feed-image-preview button{position:absolute;top:8px;right:8px;background:rgba(0,0,0,.7)}.feed-photo-picker input{display:none}.feed-photo-picker{cursor:pointer}` }</style>
+      <style>{`.feed-reactions{display:flex;align-items:center;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid var(--border,rgba(255,255,255,.12))}.feed-reaction-button{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border:1px solid var(--border,rgba(255,255,255,.18));border-radius:999px;background:transparent;color:inherit;cursor:pointer;font:inherit}.feed-reaction-button.selected{border-color:var(--accent,#8b7cff);background:rgba(139,124,255,.14)}.feed-reaction-button:disabled{cursor:not-allowed;opacity:.65}`}</style>
       <div className="section-heading"><div><div className="eyebrow">THE CIRCLE · SOCIAL FEED</div><h2>{isProduction ? "Circle Feed moderation" : "The Circle Feed"}</h2></div><span className="count-pill">{posts.length} posts</span></div>
       {canPost && <div className="feed-composer panel">
-        <label htmlFor="circle-feed-draft">Share a photo with the Circle</label>
-        <textarea id="circle-feed-draft" value={draft} maxLength={500} onChange={(e) => setDraft(e.target.value)} placeholder="Write a caption... (optional with a photo)" rows={3} />
-        {selectedImage && imagePreview && <div className="feed-image-preview"><img src={imagePreview} alt="Selected photo preview" /><button type="button" className="icon-button" onClick={() => setSelectedImage(null)} aria-label="Remove selected photo"><X size={17}/></button></div>}
-        <div className="feed-compose-footer">
-          <small>{draft.length}/500 characters</small>
-          {!isProduction && <label className="profile-upload-button feed-photo-picker"><ImageIcon size={16}/> {selectedImage ? "Change photo" : "Add photo"}<input type="file" accept="image/*" disabled={busy} onChange={e=>{const file=e.target.files?.[0];if(file){if(!file.type.startsWith("image/")){setNotice("Please choose an image file.");}else if(file.size>8*1024*1024){setNotice("Images must be 8 MB or smaller.");}else{setNotice("");setSelectedImage(file);}}e.target.value="";}} /></label>}
-          <button className="primary-button" onClick={publish} disabled={(!draft.trim() && !selectedImage) || busy}><Send size={16} />{busy ? "Posting..." : "Post to the Circle"}</button>
-        </div>
+        <label htmlFor="circle-feed-draft">Share something with the Circle</label>
+        <textarea id="circle-feed-draft" value={draft} maxLength={500} onChange={(e) => setDraft(e.target.value)} placeholder="What's on your mind?" rows={3} />
+        <div className="feed-compose-footer"><small>{draft.length}/500 characters</small><button className="primary-button" onClick={publish} disabled={!draft.trim() || busy}><Send size={16} />{busy ? "Posting..." : "Post to the Circle"}</button></div>
         {notice && <p className="feed-error">{notice}</p>}
       </div>}
       {isProduction && <p className="hero-subtitle">Review contestant posts and remove anything that breaks the rules.</p>}
@@ -295,12 +265,7 @@ function CircleFeed({ posts, loading, error, onPost, onDelete, onReact, isProduc
               {post.is_production && <span className="production-tag">PRODUCTION</span>}
               {(isProduction || post.is_mine) && <button className="icon-button danger-button" onClick={() => onDelete(post.id)} aria-label="Delete post"><Trash2 size={17} /></button>}
             </div>
-            {post.content && <p className="feed-post-content">{post.content}</p>}
-            {post.image_path && imageUrls[String(post.id)] && (
-              <div className="feed-post-image-wrap">
-                <img className="feed-post-image" src={imageUrls[String(post.id)]} alt={`Photo shared by ${post.author_name || "a contestant"}`} loading="lazy" />
-              </div>
-            )}
+            <p className="feed-post-content">{post.content}</p>
             <div className="feed-reactions" aria-label="Post reactions">
               <button
                 type="button"
@@ -645,7 +610,7 @@ function InfluencersRoom({ isProduction }) {
   </div>;
 }
 
- function CirclePage({ lobby, loading, error, isSpectator, setActiveTab, onOpenProfile, feedPosts, feedLoading, feedError, onFeedPost, onDeleteFeedPost, onReactFeedPost, userId }) {
+ function CirclePage({ lobby, loading, error, isSpectator, setActiveTab, onOpenProfile, feedPosts, feedLoading, feedError, onFeedPost, onDeleteFeedPost, onReactFeedPost }) {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
 
@@ -724,7 +689,6 @@ function InfluencersRoom({ isProduction }) {
   onDelete={onDeleteFeedPost}
   onReact={onReactFeedPost}
   canPost={Boolean(ownProfile)}
-  userId={userId}
 />
 </div>
   );
@@ -2453,11 +2417,17 @@ const isSpectator = !isProduction && !isContestant;
   useEffect(() => {
     let mounted = true;
     const loadCircleLobby = async () => {
+      if (!session?.user?.id) {
+  setCircleLobby(null);
+  setLobbyLoading(false);
+  setLobbyError("");
+  return;
+}
       setLobbyLoading(true);
       setLobbyError("");
       const { data, error } = await supabase.rpc(
-        isContestant ? "get_circle_lobby" : "get_public_circle_lobby"
-      );
+  isContestant ? "get_circle_lobby" : "get_public_circle_lobby"
+);
       if (!mounted) return;
       if (error) {
         console.error("Could not load Circle lobby:", error);
@@ -2477,15 +2447,16 @@ const isSpectator = !isProduction && !isContestant;
   const [feedError, setFeedError] = useState("");
 
   const loadCircleFeed = async () => {
+  if (!session?.user?.id) {
+    setFeedPosts([]);
+    setFeedLoading(false);
+    return;
+  }
     setFeedLoading(true);
     setFeedError("");
-    // Use the photo-aware public feed RPC for all non-Production viewers.
-    // It includes image_path while preserving each signed-in contestant's
-    // own reaction state; reaction and delete actions still use their
-    // existing authenticated RPCs.
     const { data, error } = isProduction
       ? await supabase.rpc("production_list_circle_feed")
-      : await supabase.rpc("get_public_circle_feed");
+      : await supabase.rpc("get_circle_feed");
     if (error) {
       console.error("Could not load Circle Feed:", error);
       setFeedError(error.message || "Unable to load the Circle Feed.");
@@ -2498,28 +2469,11 @@ const isSpectator = !isProduction && !isContestant;
 
   useEffect(() => { loadCircleFeed(); }, [isContestant, isProduction, session?.user?.id, circleLobby?.is_live]);
 
-  const createContestantFeedPost = async (content, imageFile = null) => {
-    let result;
-    if (imageFile) {
-      if (!session?.user?.id) return { error: "Please sign in to upload a photo." };
-      const ext = (imageFile.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
-      const imagePath = `${session.user.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-      const { error: uploadError } = await supabase.storage.from("circle-feed-media").upload(imagePath, imageFile, {
-        upsert: false,
-        contentType: imageFile.type,
-        cacheControl: "3600"
-      });
-      if (uploadError) return { error: uploadError.message || "Could not upload your photo." };
-      result = await supabase.rpc("create_circle_feed_photo_post", {
-        p_content: content,
-        p_image_path: imagePath
-      });
-    } else {
-      result = await supabase.rpc("create_circle_feed_post", { p_content: content });
-    }
-    if (result.error) return { error: result.error.message || "Could not publish your post." };
+  const createContestantFeedPost = async (content) => {
+    const { data, error } = await supabase.rpc("create_circle_feed_post", { p_content: content });
+    if (error) return { error: error.message || "Could not publish your post." };
     await loadCircleFeed();
-    return { ok: true, data: result.data };
+    return { ok: true, data };
   };
 
   const createProductionFeedPost = async (content) => {
@@ -2677,8 +2631,8 @@ const page = useMemo(() => {
     default:
       if (isProduction) return <ProductionCircleHome lobby={circleLobby} lobbyLoading={lobbyLoading} lobbyError={lobbyError} feedPosts={feedPosts} feedLoading={feedLoading} feedError={feedError} onFeedPost={createProductionFeedPost} onDeleteFeedPost={deleteCircleFeedPost} onReactFeedPost={reactToCircleFeedPost} onOpenProfile={openPublicProfile} />;
       return isContestant
-        ? <CirclePage lobby={circleLobby} loading={lobbyLoading} error={lobbyError} setActiveTab={setActiveTab} onOpenProfile={openPublicProfile} feedPosts={feedPosts} feedLoading={feedLoading} feedError={feedError} onFeedPost={createContestantFeedPost} onDeleteFeedPost={deleteCircleFeedPost} onReactFeedPost={reactToCircleFeedPost} userId={session?.user?.id} />
-        : <CirclePage isSpectator={isSpectator || isProduction} lobby={circleLobby} loading={lobbyLoading} error={lobbyError} setActiveTab={setActiveTab} onOpenProfile={openPublicProfile} feedPosts={feedPosts} feedLoading={feedLoading} feedError={feedError} onFeedPost={createContestantFeedPost} onDeleteFeedPost={deleteCircleFeedPost} onReactFeedPost={undefined} />;
+        ? <CirclePage lobby={circleLobby} loading={lobbyLoading} error={lobbyError} setActiveTab={setActiveTab} onOpenProfile={openPublicProfile} feedPosts={feedPosts} feedLoading={feedLoading} feedError={feedError} onFeedPost={createContestantFeedPost} onDeleteFeedPost={deleteCircleFeedPost} onReactFeedPost={reactToCircleFeedPost} />
+        : <CirclePage isSpectator={isSpectator || isProduction} lobby={circleLobby} loading={lobbyLoading} error={lobbyError} setActiveTab={setActiveTab} onOpenProfile={openPublicProfile} feedPosts={feedPosts} feedLoading={feedLoading} feedError={feedError} onFeedPost={createContestantFeedPost} onDeleteFeedPost={deleteCircleFeedPost} onReactFeedPost={reactToCircleFeedPost} />;
   }
 }, [
   activeTab,
