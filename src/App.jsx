@@ -188,7 +188,7 @@ function ChatPage({ isProduction, isSpectator = false, session }) {
   const onlineDot = (online) => <span aria-label={online ? "Online" : "Offline"} title={online ? "Online" : "Offline"} style={{display:"inline-block",width:9,height:9,borderRadius:"50%",background:online?"#35d477":"#718096",boxShadow:online?"0 0 0 3px rgba(53,212,119,.13)":"none",flex:"none"}} />;
   return <div className="page chat-page"><div className="page-heading"><div></div></div>
     <div className={`chat-layout persistent-chat-layout ${mobileChatOpen?"mobile-chat-open":"mobile-chat-list"}`}><aside className="chat-sidebar panel"><div className="chat-sidebar-title"><strong>Messages</strong></div>
-      {conversations.map(c=><button key={c.id} className={`chat-choice ${activeConversation===c.id?"active":""}`} onClick={()=>{setActiveConversation(c.id);setMobileChatOpen(true);}}><span className="chat-choice-icon">{c.kind==="group"||c.kind==="private_group"?<Users size={19}/>:<MessageCircle size={19}/>}</span><span className="chat-choice-copy"><strong>{c.title}</strong><small>{c.kind==="private"?"Private conversation":c.kind==="private_group"?"Private group chat": "Season 3 contestants"}</small></span>{c.kind==="private" && onlineDot(Boolean(people.find(p=>p.profile_name===c.title)?.is_online))}{!isSpectator&&(unreadCounts[c.id]||0)>0&&<span className="chat-unread-badge" style={{flex:"none",minWidth:20,height:20,padding:"0 6px",display:"inline-flex",alignItems:"center",justifyContent:"center",borderRadius:999,background:"#e5485d",color:"#fff",fontSize:10,fontWeight:900,boxShadow:"0 0 0 2px rgba(10,18,30,.9)"}}>{unreadCounts[c.id]>99?"99+":unreadCounts[c.id]}</span>}</button>)}
+      {conversations.map(c=><button key={c.id} className={`chat-choice ${activeConversation===c.id?"active":""}`} onClick={()=>{setActiveConversation(c.id);setMobileChatOpen(true);}}><span className="chat-choice-icon">{c.kind==="group"||c.kind==="private_group"?<Users size={19}/>:<MessageCircle size={19}/>}</span><span className="chat-choice-copy"><strong>{c.kind==="group"?"Group Chat":c.title}</strong><small>{c.kind==="private"?"Private conversation":c.kind==="private_group"?"Private group chat": "Contestants"}</small></span>{c.kind==="private" && onlineDot(Boolean(people.find(p=>p.profile_name===c.title)?.is_online))}{!isSpectator&&(unreadCounts[c.id]||0)>0&&<span className="chat-unread-badge" style={{flex:"none",minWidth:20,height:20,padding:"0 6px",display:"inline-flex",alignItems:"center",justifyContent:"center",borderRadius:999,background:"#e5485d",color:"#fff",fontSize:10,fontWeight:900,boxShadow:"0 0 0 2px rgba(10,18,30,.9)"}}>{unreadCounts[c.id]>99?"99+":unreadCounts[c.id]}</span>}</button>)}
       {!isSpectator && !isProduction && <div className="private-group-create">
         <style>{`
           .private-group-create{margin:12px 0 18px}
@@ -241,35 +241,77 @@ function ChatPage({ isProduction, isSpectator = false, session }) {
         </div>}
       </div>}
       {!isSpectator && <><div className="sidebar-label">START A PRIVATE CHAT</div>{people.map(p=><button key={p.user_id} className="chat-choice" onClick={()=>openPrivate(p)}><Avatar player={{name:p.profile_name,avatar_url:p.avatar_url}} size="small"/><span className="chat-choice-copy"><strong>{p.profile_name}</strong><small>Message privately</small></span>{onlineDot(Boolean(p.is_online))}</button>)}</>}</aside>
-      <section className={`conversation panel ${mobileChatOpen?"mobile-conversation-visible":""}`}><header className="conversation-header"><button className="chat-back-button" onClick={()=>setMobileChatOpen(false)} aria-label="Back to conversations"><ArrowLeft size={21}/></button>{active?.kind==="private"?<Avatar player={{name:active.title,avatar_url:active.avatar_url||people.find(p=>p.profile_name===active.title)?.avatar_url}} size="small"/>:<div className="conversation-title-icon"><MessageCircle size={21}/></div>}<div className="conversation-title"><strong>{active?.title||"Conversations"}</strong><small>{active?.kind==="private"?"Private conversation":active?.kind==="private_group"?"Private group chat":active?.kind==="group"?"Season 3 contestants":"Conversation"}</small></div>{active?.kind==="private" && onlineDot(Boolean(activePrivatePerson?.is_online))}{active?.kind==="private_group"&&<button type="button" className="secondary-button" onClick={()=>setShowMembers(v=>!v)} style={{marginLeft:"auto",whiteSpace:"nowrap"}}>{showMembers?"HIDE MEMBERS":`MEMBERS (${conversationMembers.length})`}</button>}<span className="live-pill"><span/> LIVE</span></header>
+      <section className={`conversation panel ${mobileChatOpen?"mobile-conversation-visible":""}`}><header className="conversation-header"><button className="chat-back-button" onClick={()=>setMobileChatOpen(false)} aria-label="Back to conversations"><ArrowLeft size={21}/></button>{active?.kind==="private"?<Avatar player={{name:active.title,avatar_url:active.avatar_url||people.find(p=>p.profile_name===active.title)?.avatar_url}} size="small"/>:<div className="conversation-title-icon"><MessageCircle size={21}/></div>}<div className="conversation-title"><strong>{active?.title||"Conversations"}</strong><small>{active?.kind==="private"?"Private conversation":active?.kind==="private_group"?"Private group chat":active?.kind==="group"?"Contestants":"Conversation"}</small></div>{active?.kind==="private" && onlineDot(Boolean(activePrivatePerson?.is_online))}{active?.kind==="private_group"&&<button type="button" className="secondary-button" onClick={()=>setShowMembers(v=>!v)} style={{marginLeft:"auto",whiteSpace:"nowrap"}}>{showMembers?"HIDE MEMBERS":`MEMBERS (${conversationMembers.length})`}</button>}<span className="live-pill"><span/> LIVE</span></header>
         {active?.kind==="private_group"&&showMembers&&<div className="chat-members-panel" style={{display:"flex",alignItems:"center",gap:12,flexWrap:"wrap",padding:"12px 18px",borderBottom:"1px solid rgba(255,255,255,.08)"}}><strong style={{fontSize:12,letterSpacing:".08em"}}>GROUP MEMBERS</strong>{membersLoading?<span>Loading...</span>:conversationMembers.map(member=><div key={member.user_id} style={{display:"flex",alignItems:"center",gap:7}}><Avatar player={{name:member.profile_name,avatar_url:member.avatar_url}} size="small"/><span style={{fontSize:13}}>{member.profile_name}</span></div>)}</div>}
-        <div className="message-list">{loading?<div className="empty-state"><strong>Loading messages...</strong></div>:messages.map(m=><article key={m.id} className={`message ${m.is_production?"production-message":"contestant-message"}`}>{m.is_production?<div className="production-message-top"><Avatar player={{name:m.sender_name||"JS REALITY",avatar_url:m.sender_avatar_url||m.author_avatar_url}} size="small"/><strong>{m.sender_name||m.author_name||"JS REALITY"}</strong><span className="production-tag">PRODUCTION</span><time>{new Date(m.created_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</time></div>:<div className="message-meta"><span className="message-author"><Avatar player={{name:m.sender_name||"Contestant",avatar_url:m.sender_avatar_url}} size="small"/><strong>{m.sender_name||"Contestant"}</strong></span><time>{new Date(m.created_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</time></div>}<p>{m.content}</p>{isProduction&&<button className="icon-button danger-button" onClick={()=>remove(m.id)} aria-label="Delete message"><Trash2 size={15}/></button>}</article>)}
+        <div className="message-list">{loading?<div className="empty-state"><strong>Loading messages...</strong></div>:messages.map(m=><article key={m.id} className={`message ${m.is_production?"production-message":"contestant-message"}`}>{m.is_production?<div className="production-message-top"><Avatar player={{name:m.sender_name||"JS REALITY",avatar_url:m.sender_avatar_url||m.author_avatar_url}} size="small"/><strong>{m.sender_name||m.author_name||"JS REALITY"}</strong><span className="production-tag">PRODUCTION</span><time>{new Date(m.created_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</time></div>:<div className="message-meta"><span className="message-author"><Avatar player={{name:m.sender_name||"Contestant",avatar_url:m.sender_avatar_url}} size="small"/><strong>{m.sender_name||"Contestant"}</strong></span><time>{new Date(m.created_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</time></div>}<div className="message-content-row" style={{display:"flex",alignItems:"flex-start",gap:12,width:"100%"}}><p style={{flex:"1 1 auto",minWidth:0,margin:"0 0 8px",overflowWrap:"anywhere"}}>{m.content}</p>{isProduction&&<button className="icon-button danger-button" style={{position:"static",flex:"0 0 auto",marginLeft:"auto",alignSelf:"flex-start"}} onClick={()=>remove(m.id)} aria-label="Delete message"><Trash2 size={15}/></button>}</div></article>)}
         {!loading&&messages.length===0&&<div className="empty-state"><MessageCircle size={28}/><strong>No messages yet</strong><span>Start the conversation.</span></div>}</div>
-        {canSend ? <footer className="composer-area"><div className="composer"><input value={draft} maxLength={1000} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>e.key==="Enter"&&send()} placeholder="Write a message..."/><button className="send-button" onClick={send} disabled={!draft.trim()||busy}><Send size={18}/></button></div><small className="chat-footnote">Messages are stored in Supabase. Production can review contestant conversations.</small></footer> : <footer className="composer-area"><small className="chat-footnote">You are viewing the Season 3 Group Chat in read-only mode.</small></footer>}
+        {canSend ? <footer className="composer-area"><div className="composer"><input value={draft} maxLength={1000} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>e.key==="Enter"&&send()} placeholder="Write a message..."/><button className="send-button" onClick={send} disabled={!draft.trim()||busy}><Send size={18}/></button></div><small className="chat-footnote">Messages are stored in Supabase. Production can review contestant conversations.</small></footer> : <footer className="composer-area"><small className="chat-footnote">You are viewing the Group Chat in read-only mode.</small></footer>}
       </section></div>{error&&<div className="contestant-notice error chat-error">{error}</div>}</div>;
 }
 
-function CircleFeed({ posts, loading, error, onPost, onDelete, onReact, isProduction = false, canPost = false }) {
+function CircleFeed({ posts, loading, error, onPost, onDelete, onReact, isProduction = false, canPost = false, userId = null }) {
   const [draft, setDraft] = useState("");
+  const [selectedImage, setSelectedImage] = useState(null);
+  const [imagePreview, setImagePreview] = useState("");
+  const [imageUrls, setImageUrls] = useState({});
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [reactionBusy, setReactionBusy] = useState(null);
 
+  useEffect(() => {
+    let alive = true;
+    const resolveImages = async () => {
+      const entries = await Promise.all((posts || []).filter(post => post.image_path).map(async post => {
+        const { data, error: urlError } = await supabase.storage
+          .from("circle-feed-media")
+          .createSignedUrl(post.image_path, 3600);
+        return [String(post.id), urlError ? "" : (data?.signedUrl || "")];
+      }));
+      if (alive) setImageUrls(Object.fromEntries(entries));
+    };
+    resolveImages();
+    return () => { alive = false; };
+  }, [posts]);
+
+  useEffect(() => {
+    if (!selectedImage) { setImagePreview(""); return; }
+    const url = URL.createObjectURL(selectedImage);
+    setImagePreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [selectedImage]);
+
   const publish = async () => {
     const content = draft.trim();
-    if (!content || busy) return;
-    setBusy(true);
-    setNotice("");
-    const result = await onPost(content);
-    if (result?.error) setNotice(result.error);
-    else setDraft("");
+    if ((!content && !selectedImage) || busy) return;
+    if (selectedImage && !userId) { const { data } = await supabase.auth.getUser(); if (data?.user?.id) userId = data.user.id; }
+    if (selectedImage && !userId) { setNotice("Please sign in again before uploading a photo."); return; }
+    if (selectedImage && !selectedImage.type.startsWith("image/")) { setNotice("Please choose an image file."); return; }
+    if (selectedImage && selectedImage.size > 8 * 1024 * 1024) { setNotice("Images must be 8 MB or smaller."); return; }
+    setBusy(true); setNotice("");
+    let imagePath = null;
+    if (selectedImage) {
+      const ext = (selectedImage.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+      imagePath = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+      const { error: uploadError } = await supabase.storage.from("circle-feed-media").upload(imagePath, selectedImage, {
+        upsert: false, contentType: selectedImage.type, cacheControl: "3600"
+      });
+      if (uploadError) {
+        setNotice(`Photo upload failed: ${uploadError.message}`); setBusy(false); return;
+      }
+    }
+    const result = await onPost(content, imagePath);
+    if (result?.error) {
+      setNotice(result.error);
+      if (imagePath) await supabase.storage.from("circle-feed-media").remove([imagePath]);
+    } else {
+      setDraft(""); setSelectedImage(null); setImagePreview("");
+    }
     setBusy(false);
   };
 
   const react = async (postId, reaction) => {
     if (!onReact || reactionBusy) return;
-    setReactionBusy(`${postId}-${reaction}`);
-    setNotice("");
+    setReactionBusy(`${postId}-${reaction}`); setNotice("");
     const result = await onReact(postId, reaction);
     if (result?.error) setNotice(result.error);
     setReactionBusy(null);
@@ -277,12 +319,13 @@ function CircleFeed({ posts, loading, error, onPost, onDelete, onReact, isProduc
 
   return (
     <section className="circle-feed-section">
-      <style>{`.feed-reactions{display:flex;align-items:center;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid var(--border,rgba(255,255,255,.12))}.feed-reaction-button{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border:1px solid var(--border,rgba(255,255,255,.18));border-radius:999px;background:transparent;color:inherit;cursor:pointer;font:inherit}.feed-reaction-button.selected{border-color:var(--accent,#8b7cff);background:rgba(139,124,255,.14)}.feed-reaction-button:disabled{cursor:not-allowed;opacity:.65}`}</style>
+      <style>{`.feed-reactions{display:flex;align-items:center;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid var(--border,rgba(255,255,255,.12))}.feed-reaction-button{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border:1px solid var(--border,rgba(255,255,255,.18));border-radius:999px;background:transparent;color:inherit;cursor:pointer;font:inherit}.feed-reaction-button.selected{border-color:var(--accent,#8b7cff);background:rgba(139,124,255,.14)}.feed-reaction-button:disabled{cursor:not-allowed;opacity:.65}.feed-photo-preview{display:flex;align-items:center;gap:12px;margin-top:12px}.feed-photo-preview img{width:92px;height:92px;object-fit:cover;border-radius:12px}.feed-photo-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.feed-photo-button{display:inline-flex;align-items:center;gap:7px;cursor:pointer}`}</style>
       <div className="section-heading"><div><div className="eyebrow">THE CIRCLE · SOCIAL FEED</div><h2>{isProduction ? "Circle Feed moderation" : "The Circle Feed"}</h2></div><span className="count-pill">{posts.length} posts</span></div>
       {canPost && <div className="feed-composer panel">
         <label htmlFor="circle-feed-draft">Share something with the Circle</label>
         <textarea id="circle-feed-draft" value={draft} maxLength={500} onChange={(e) => setDraft(e.target.value)} placeholder="What's on your mind?" rows={3} />
-        <div className="feed-compose-footer"><small>{draft.length}/500 characters</small><button className="primary-button" onClick={publish} disabled={!draft.trim() || busy}><Send size={16} />{busy ? "Posting..." : "Post to the Circle"}</button></div>
+        <div className="feed-compose-footer"><small>{draft.length}/500 characters</small><div className="feed-photo-actions"><label className="secondary-button feed-photo-button"><ImageIcon size={16}/> Add photo<input type="file" accept="image/*" hidden onChange={e=>setSelectedImage(e.target.files?.[0] || null)}/></label><button className="primary-button" onClick={publish} disabled={(!draft.trim()&&!selectedImage)||busy}><Send size={16} />{busy ? "Posting..." : "Post to the Circle"}</button></div></div>
+        {imagePreview && <div className="feed-photo-preview"><img src={imagePreview} alt="Selected photo preview"/><button type="button" className="secondary-button" onClick={()=>setSelectedImage(null)}><X size={15}/> Remove photo</button></div>}
         {notice && <p className="feed-error">{notice}</p>}
       </div>}
       {isProduction && <p className="hero-subtitle">Review contestant posts and remove anything that breaks the rules.</p>}
@@ -290,33 +333,17 @@ function CircleFeed({ posts, loading, error, onPost, onDelete, onReact, isProduc
         <div className="circle-feed-list">{posts.map((post) => (
           <article className={`feed-post panel ${post.is_production ? "feed-post-production" : ""}`} key={post.id}>
             <div className="feed-post-header">
-              {post.is_production && !post.author_avatar_url
-                ? <div className="feed-production-avatar"><ShieldCheck size={20} /></div>
-                : <Avatar player={{ name: post.author_name || "JS REALITY", avatar_url: post.author_avatar_url }} size="small" />}
+              {post.is_production && !post.author_avatar_url ? <div className="feed-production-avatar"><ShieldCheck size={20} /></div> : <Avatar player={{ name: post.author_name || "JS REALITY", avatar_url: post.author_avatar_url }} size="small" />}
               <div className="feed-post-author"><strong>{post.author_name || (post.is_production ? "JS REALITY" : "Contestant")}</strong><small>{post.is_production ? "PRODUCTION" : "THE CIRCLE"} · {new Date(post.created_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</small></div>
               {post.is_production && <span className="production-tag">PRODUCTION</span>}
               {(isProduction || post.is_mine) && <button className="icon-button danger-button" onClick={() => onDelete(post.id)} aria-label="Delete post"><Trash2 size={17} /></button>}
             </div>
-            <p className="feed-post-content">{post.content}</p>
+            {post.content && <p className="feed-post-content">{post.content}</p>}
+            {post.image_path && imageUrls[String(post.id)] && <div className="feed-post-image-wrap"><img className="feed-post-image" src={imageUrls[String(post.id)]} alt={`Photo shared by ${post.author_name || "a contestant"}`} loading="lazy" /></div>}
+            {post.image_path && !imageUrls[String(post.id)] && <div className="feed-error">Photo could not be loaded.</div>}
             <div className="feed-reactions" aria-label="Post reactions">
-              <button
-                type="button"
-                className={`feed-reaction-button ${post.my_reaction === "like" ? "selected" : ""}`}
-                onClick={() => react(post.id, "like")}
-                disabled={!onReact || Boolean(reactionBusy)}
-                aria-pressed={post.my_reaction === "like"}
-              >
-                👍 <span>{Number(post.likes || 0)}</span>
-              </button>
-              <button
-                type="button"
-                className={`feed-reaction-button ${post.my_reaction === "dislike" ? "selected" : ""}`}
-                onClick={() => react(post.id, "dislike")}
-                disabled={!onReact || Boolean(reactionBusy)}
-                aria-pressed={post.my_reaction === "dislike"}
-              >
-                👎 <span>{Number(post.dislikes || 0)}</span>
-              </button>
+              <button type="button" className={`feed-reaction-button ${post.my_reaction === "like" ? "selected" : ""}`} onClick={() => react(post.id, "like")} disabled={!onReact || Boolean(reactionBusy)} aria-pressed={post.my_reaction === "like"}>👍 <span>{Number(post.likes || 0)}</span></button>
+              <button type="button" className={`feed-reaction-button ${post.my_reaction === "dislike" ? "selected" : ""}`} onClick={() => react(post.id, "dislike")} disabled={!onReact || Boolean(reactionBusy)} aria-pressed={post.my_reaction === "dislike"}>👎 <span>{Number(post.dislikes || 0)}</span></button>
             </div>
           </article>
         ))}</div>
@@ -324,7 +351,6 @@ function CircleFeed({ posts, loading, error, onPost, onDelete, onReact, isProduc
     </section>
   );
 }
-
 
 function CircleRatings() {
   const [state, setState] = useState(null);
@@ -452,13 +478,13 @@ function ProductionCircleHome({ lobby, lobbyLoading, lobbyError, feedPosts, feed
   };
   const players = Array.isArray(lobby?.players) ? lobby.players : [];
   return <div className="page">
-    <div className="eyebrow">JS REALITY · SEASON 03</div><h1 className="hero-title">The Circle</h1>
-    <p className="hero-subtitle">Production view · Current Season 3 cast and Circle Feed.</p>
+    <div className="eyebrow">JS REALITY </div><h1 className="hero-title">The Circle</h1>
+    <p className="hero-subtitle">Production view · Current cast and Circle Feed.</p>
     <section className="panel circle-ratings-card production-cast-panel">
       <div className="section-heading"><div><h2>Contestants</h2></div><span className="count-pill">{players.length} contestants</span></div>
       {lobbyLoading ? <div className="empty-state"><strong>Loading the current cast...</strong><span>Retrieving contestant profiles.</span></div>
         : lobbyError ? <div className="rating-alert error">We couldn't load the current cast: {lobbyError}</div>
-        : !lobby?.is_live ? <div className="empty-state"><strong>Season 3 is not live</strong><span>The cast will appear here when the season is live.</span></div>
+        : !lobby?.is_live ? <div className="empty-state"><strong>The season is not live</strong><span>The cast will appear here when the season is live.</span></div>
         : players.length === 0 ? <div className="empty-state"><strong>No contestants returned</strong><span>The public Circle lobby did not return any player profiles.</span></div>
         : <div className="circle-roster-grid production-player-grid">
             {players.map((player, index) => {
@@ -645,9 +671,12 @@ function InfluencersRoom({ isProduction }) {
  function CirclePage({ lobby, loading, error, isSpectator, setActiveTab, onOpenProfile, feedPosts, feedLoading, feedError, onFeedPost, onDeleteFeedPost, onReactFeedPost }) {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
+  const [activitySearch, setActivitySearch] = useState("");
+  const [eventSearch, setEventSearch] = useState("");
+  const [eventTypeFilter, setEventTypeFilter] = useState("all");
 
   if (loading) {
-    return <div className="page"><div className="empty-state"><strong>Opening your Circle...</strong><span>Loading your Season 3 profiles.</span></div></div>;
+    return <div className="page"><div className="empty-state"><strong>Opening your Circle...</strong><span>Loading your profiles.</span></div></div>;
   }
 
   if (error) {
@@ -662,7 +691,7 @@ function InfluencersRoom({ isProduction }) {
         <div className="season-status"><span /> SEASON PREPARATION</div>
         <section className="welcome-card">
           <Sparkles size={35} />
-          <div><h2>Your Circle is getting ready.</h2><p>Production is preparing Season 3. Your Circle profiles and conversations will open here when the season officially launches.</p></div>
+          <div><h2>Your Circle is getting ready.</h2><p>Production is preparing the season. Your Circle profiles and conversations will open here when the season officially launches.</p></div>
         </section>
       </div>
     );
@@ -673,7 +702,7 @@ function InfluencersRoom({ isProduction }) {
       <div className="page narrow-page">
         <div className="eyebrow">JS REALITY · SEASON 03</div>
         <h1 className="hero-title">The Circle</h1>
-        <div className="info-note"><ShieldCheck size={19} /><span>This account is not part of the active Season 3 cast. Please contact Production if you think this is incorrect.</span></div>
+        <div className="info-note"><ShieldCheck size={19} /><span>This account is not part of the active cast. Please contact Production if you think this is incorrect.</span></div>
       </div>
     );
   }
@@ -689,7 +718,7 @@ function InfluencersRoom({ isProduction }) {
     <div className="page">
       <div className="eyebrow">JS REALITY · SEASON 03</div>
       <h1 className="hero-title">The Circle</h1>
-      <p className="hero-subtitle">{isSpectator ? "View the current Season 3 cast and their Circle profiles." : `Welcome to your Circle, ${ownProfile?.name || "Contestant"}.`}</p>
+      <p className="hero-subtitle">{isSpectator ? "View the current cast and their Circle profiles." : `Welcome to your Circle, ${ownProfile?.name || "Contestant"}.`}</p>
       
       <div className="section-divider" />
       <div className="section-heading"><h2>Meet your Circle</h2><span className="count-pill">{players.length} contestants</span></div>
@@ -721,6 +750,7 @@ function InfluencersRoom({ isProduction }) {
   onDelete={onDeleteFeedPost}
   onReact={onReactFeedPost}
   canPost={Boolean(ownProfile)}
+  userId={ownProfile?.user_id || null}
 />
 </div>
   );
@@ -812,10 +842,10 @@ function ProfilePage({ profile, loading, onSave, userId }) {
   };
 
   if (loading) return <div className="page"><div className="empty-state"><strong>Loading your profile...</strong><span>Retrieving your Circle identity.</span></div></div>;
-  if (!profile) return <div className="page narrow-page"><div className="eyebrow">YOUR CIRCLE IDENTITY</div><h1>My Profile</h1><div className="info-note"><ShieldCheck size={19} /><span>Your Circle profile is available to contestants selected for Season 3. If you believe this is an error, contact Production.</span></div></div>;
+  if (!profile) return <div className="page narrow-page"><div className="eyebrow">YOUR CIRCLE IDENTITY</div><h1>My Profile</h1><div className="info-note"><ShieldCheck size={19} /><span>Your Circle profile is available to contestants selected for the season. If you believe this is an error, contact Production.</span></div></div>;
 
   return <div className="page circle-profile-page"><div className="eyebrow">YOUR CIRCLE IDENTITY</div><h1>My Profile</h1><p className="hero-subtitle">Build a profile that lets everyone get to know the person behind your Circle name.</p>
-    <section className="public-profile-card panel"><div className="public-profile-banner" style={previewBanner ? {backgroundImage:`url("${previewBanner}")`} : {}}><span>YOUR CIRCLE PROFILE</span></div><div className="public-profile-intro"><div className="public-profile-avatar">{previewAvatar ? <img src={previewAvatar} alt="Profile"/> : (form.profile_name || "?").slice(0,1).toUpperCase()}</div><div><h2>{form.profile_name || "Your Circle name"}</h2><p>{form.bio || "Your bio will appear on your public profile."}</p><small>Season 3 contestant</small></div></div></section>
+    <section className="public-profile-card panel"><div className="public-profile-banner" style={previewBanner ? {backgroundImage:`url("${previewBanner}")`} : {}}><span>YOUR CIRCLE PROFILE</span></div><div className="public-profile-intro"><div className="public-profile-avatar">{previewAvatar ? <img src={previewAvatar} alt="Profile"/> : (form.profile_name || "?").slice(0,1).toUpperCase()}</div><div><h2>{form.profile_name || "Your Circle name"}</h2><p>{form.bio || "Your bio will appear on your public profile."}</p><small>Contestant</small></div></div></section>
     <form className="circle-profile-editor panel" onSubmit={submit}>
       <div className="section-heading"><div><h2>Edit your profile</h2><p>Everything here is visible on your public contestant profile.</p></div></div>
       <label htmlFor="circle-profile-name">Circle name</label><input id="circle-profile-name" className="circle-profile-input" value={form.profile_name || ""} onChange={e=>setField("profile_name",e.target.value)} maxLength={30} required/><div className="profile-field-caption">{(form.profile_name || "").length}/30 characters</div>
@@ -886,7 +916,7 @@ function PublicProfilePage({ username, onBack }) {
 
 function UpdatesPage() {
   return <div className="page narrow-page"><div className="eyebrow">FROM THE PRODUCTION TEAM</div><h1>Updates</h1><p className="hero-subtitle">Important announcements from JS Reality.</p>
-    <ProductionMessage message={{ time: "TODAY · 19:30", text: "Welcome to JS Reality: The Circle Season 3. Keep an eye on this page for official announcements, schedules and important game information." }} />
+    <ProductionMessage message={{ time: "TODAY · 19:30", text: "Welcome to JS Reality: The Circle. Keep an eye on this page for official announcements, schedules and important game information." }} />
     <ProductionMessage message={{ time: "YESTERDAY · 18:00", text: "The Circle is officially open. Please complete your profile and familiarise yourself with the rules before the first ratings ceremony." }} />
   </div>;
 }
@@ -1005,7 +1035,7 @@ function ProductionRatings({ seasonStatus }) {
 </div>
 </div><button className="primary-button" disabled={busy} onClick={() => close(openRound.id)}>{busy ? "Please wait..." : "Close submissions & calculate results"}</button><small>You can close submissions at any time. Any missing submissions will not count.</small></div>
       : closedRound ? <div className="ratings-round-card"><div><span className="rating-status">ROUND {closedRound.round_number} · CLOSED</span><h3>Results are ready</h3><p>Submissions are closed. The results are hidden from contestants until you reveal them.</p></div><button className="primary-button" disabled={busy} onClick={() => reveal(closedRound.id)}>{busy ? "Please wait..." : "Reveal results & Influencers"}</button></div>
-      : <div className="ratings-round-card"><div><h3>{data?.active_cast_count >= 2 ? "Ready to open rankings?" : "At least two active cast members are required."}</h3><p>Contestants rank every other active contestant. First place receives the most points; last place receives one point.</p>{seasonStatus !== "live" && <small className="ratings-prerequisite">Season 3 must be launched before rankings can start.</small>}</div><div className="ranking-open-controls"><label>Ranking duration<select value={duration} onChange={e => setDuration(Number(e.target.value))}><option value={1}>1 hour</option><option value={2}>2 hours</option><option value={6}>6 hours</option><option value={12}>12 hours</option><option value={24}>24 hours</option><option value={36}>36 hours</option><option value={48}>48 hours</option><option value={72}>72 hours</option><option value={168}>7 days</option></select></label><button className="primary-button" disabled={busy || (data?.active_cast_count || 0) < 2 || seasonStatus !== "live"} onClick={start}>{busy ? "Opening..." : "Open ranking round"}</button></div></div>}
+      : <div className="ratings-round-card"><div><h3>{data?.active_cast_count >= 2 ? "Ready to open rankings?" : "At least two active cast members are required."}</h3><p>Contestants rank every other active contestant. First place receives the most points; last place receives one point.</p>{seasonStatus !== "live" && <small className="ratings-prerequisite">The season must be launched before rankings can start.</small>}</div><div className="ranking-open-controls"><label>Ranking duration<select value={duration} onChange={e => setDuration(Number(e.target.value))}><option value={1}>1 hour</option><option value={2}>2 hours</option><option value={6}>6 hours</option><option value={12}>12 hours</option><option value={24}>24 hours</option><option value={36}>36 hours</option><option value={48}>48 hours</option><option value={72}>72 hours</option><option value={168}>7 days</option></select></label><button className="primary-button" disabled={busy || (data?.active_cast_count || 0) < 2 || seasonStatus !== "live"} onClick={start}>{busy ? "Opening..." : "Open ranking round"}</button></div></div>}
       {latest?.status === "published" && <div className="admin-influencers"><h3>Round {latest.round_number} · Final leaderboard</h3><div className="ranking-results-list">{(latest.results || []).map(p => <div className={`ranking-result-row ${p.final_position <= 2 ? "influencer-result-row" : ""}`} key={p.user_id}><strong className="ranking-result-position">#{p.final_position}</strong><span>{p.profile_name}</span><strong>{p.total_points} pts</strong></div>)}</div><p className="ranking-top-two-note">The top two contestants are this round's Influencers.</p></div>}
       {rounds.length > 0 && <div className="ratings-history"><h3>Ranking history</h3>{rounds.map(r => <div className="ratings-history-row" key={r.id}><strong>Round {r.round_number}</strong><span className={`rating-status ${r.status === "open" ? "open" : r.status === "published" ? "published" : ""}`}>{r.status.toUpperCase()}</span><small>{r.submitted_count}/{r.required_count} submitted</small></div>)}</div>}
     </>}
@@ -1028,8 +1058,8 @@ function ProductionSeasonReset({ onResetComplete }) {
       return;
     }
     const warning = mode === "full"
-      ? "This will erase Season 3 activity AND remove everyone from the selected cast. Contestant accounts and Circle profiles will remain."
-      : "This will erase Season 3 activity but keep the selected cast. Contestant accounts and Circle profiles will remain.";
+      ? "This will erase season activity AND remove everyone from the selected cast. Contestant accounts and Circle profiles will remain."
+      : "This will erase season activity but keep the selected cast. Contestant accounts and Circle profiles will remain.";
     if (!window.confirm(`${warning}\n\nThis cannot be undone. Continue?`)) return;
 
     setBusy(true);
@@ -1043,8 +1073,8 @@ function ProductionSeasonReset({ onResetComplete }) {
       if (error) throw error;
       setConfirmation("");
       setNotice(mode === "full"
-        ? "Season activity cleared. The cast has been removed and Season 3 is back in preparation."
-        : "Season activity cleared. Your selected cast has been kept and Season 3 is back in preparation.");
+        ? "Season activity cleared. The cast has been removed and the season is back in preparation."
+        : "Season activity cleared. Your selected cast has been kept and the season is back in preparation.");
       onResetComplete?.(data || {});
     } catch (e) {
       setError(e.message || "The season could not be reset.");
@@ -1055,7 +1085,7 @@ function ProductionSeasonReset({ onResetComplete }) {
 
   return <section className="panel production-compose season-reset-panel">
     <div className="section-heading">
-      <div><div className="eyebrow">DANGER ZONE</div><h2>Reset Season 3</h2>
+      <div><div className="eyebrow">DANGER ZONE</div><h2>Reset season</h2>
       <p>Clear game activity and return the season to preparation. Contestant accounts and Circle profiles are never deleted.</p></div>
       <span className="production-tag">PRODUCTION ONLY</span>
     </div>
@@ -1067,7 +1097,7 @@ function ProductionSeasonReset({ onResetComplete }) {
       </button>
       <button type="button" className={`season-reset-option ${mode === "full" ? "selected" : ""}`} onClick={() => {setMode("full");setConfirmation("");setError("");}}>
         <strong>Full season reset · Clear cast</strong>
-        <span>Do everything above and remove all contestants from the Season 3 selected cast.</span>
+        <span>Do everything above and remove all contestants from the selected cast.</span>
         <small>Contestant accounts, passwords and Circle profiles are preserved.</small>
       </button>
     </div>
@@ -1192,12 +1222,11 @@ function ProductionIdentity() {
 function ProductionControlRoom({ onProductionFeedPost, feedPosts, feedLoading, feedError, onDeleteFeedPost, onReactFeedPost }) {
   const sections = [
     { id: "overview", label: "Overview", icon: Home },
-    { id: "activity", label: "Activity", icon: Radio },
-    { id: "announcements", label: "Announcements", icon: Megaphone },
+    { id: "activity", label: "Activity & Accounts", icon: Radio },
+    { id: "season", label: "Season Setup", icon: CalendarDays },
     { id: "history", label: "Event History", icon: CalendarDays },
     { id: "emergency", label: "Emergency Controls", icon: LockKeyhole },
     { id: "hall", label: "Hall of Fame", icon: Trophy },
-    { id: "tools", label: "Existing Tools", icon: Settings },
   ];
   const [section, setSection] = useState("overview");
   const [activity, setActivity] = useState([]);
@@ -1209,6 +1238,9 @@ function ProductionControlRoom({ onProductionFeedPost, feedPosts, feedLoading, f
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [filter, setFilter] = useState("all");
+  const [activitySearch, setActivitySearch] = useState("");
+  const [eventSearch, setEventSearch] = useState("");
+  const [eventTypeFilter, setEventTypeFilter] = useState("all");
   const [winnerForm, setWinnerForm] = useState({ season_name: "", winner_name: "", runner_up: "", year: String(new Date().getFullYear()), notes: "" });
   const [announcementForm, setAnnouncementForm] = useState({ title: "", content: "", scheduled_for: "" });
   const [eventForm, setEventForm] = useState({ event_type: "Production update", description: "" });
@@ -1256,7 +1288,16 @@ function ProductionControlRoom({ onProductionFeedPost, feedPosts, feedLoading, f
     if (e) { setControls(old => ({ ...old, [key]: !next })); setError(e.message); }
     else setNotice(`${key.replaceAll("_", " ")} ${next ? "enabled" : "disabled"}.`);
   };
-  const filteredActivity = activity.filter(row => filter === "all" || (filter === "online" && row.is_online) || (filter === "offline" && !row.is_online) || (filter === "inactive" && !row.is_online) || (filter === "blocked" && row.account_status === "blocked") || (filter === "eliminated" && row.account_status === "eliminated"));
+  const filteredActivity = activity.filter(row => {
+    const matchesFilter = filter === "all" || (filter === "online" && row.is_online) || (filter === "offline" && !row.is_online) || (filter === "inactive" && !row.is_online) || (filter === "blocked" && row.account_status === "blocked") || (filter === "eliminated" && row.account_status === "eliminated");
+    const matchesSearch = (row.profile_name || "").toLowerCase().includes(activitySearch.trim().toLowerCase());
+    return matchesFilter && matchesSearch;
+  });
+  const filteredEvents = events.filter(item => {
+    const matchesType = eventTypeFilter === "all" || item.event_type === eventTypeFilter;
+    const haystack = `${item.event_type || ""} ${item.description || ""}`.toLowerCase();
+    return matchesType && haystack.includes(eventSearch.trim().toLowerCase());
+  });
   const onlineCount = activity.filter(row => row.is_online).length;
   const card = { background: "var(--panel, #101827)", border: "1px solid var(--line, #263548)", borderRadius: 16, padding: 18 };
   const field = { width: "100%", padding: "12px 14px", borderRadius: 10, border: "1px solid var(--line, #334155)", background: "var(--input, #0b1220)", color: "inherit", boxSizing: "border-box" };
@@ -1264,20 +1305,84 @@ function ProductionControlRoom({ onProductionFeedPost, feedPosts, feedLoading, f
   const formatDate = value => value ? new Date(value).toLocaleString() : "Never recorded";
 
   return <div className="page production-control-room">
-    <div className="hero-row" style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:16,flexWrap:"wrap"}}><div><div className="eyebrow">JS REALITY · PRODUCTION</div><h1 className="hero-title">Production Control Room</h1><p className="hero-subtitle">Season operations, contestant activity and production management.</p></div><button className="secondary-button" onClick={refresh}><Radio size={16}/> Refresh dashboard</button></div>
-    <div style={{display:"flex",gap:8,overflowX:"auto",padding:"12px 0 18px"}}>{sections.map(item => { const Icon = item.icon; return <button key={item.id} onClick={()=>setSection(item.id)} className={section===item.id?"primary-button":"secondary-button"} style={{whiteSpace:"nowrap",display:"inline-flex",alignItems:"center",gap:8}}><Icon size={16}/>{item.label}</button>; })}</div>
-    {error && <div className="rating-alert error">{error}</div>}{notice && <div className="rating-success">{notice}</div>}
+    <style>{`
+      .pcr-shell{display:grid;grid-template-columns:238px minmax(0,1fr);gap:22px;align-items:start;max-width:1500px;margin:0 auto}
+      .pcr-sidebar{position:sticky;top:18px;align-self:start;padding:16px;background:linear-gradient(180deg,rgba(15,25,42,.98),rgba(9,16,29,.98));border:1px solid var(--line,#263548);border-radius:18px;box-shadow:0 16px 40px rgba(0,0,0,.16)}
+      .pcr-brand{padding:5px 8px 18px;border-bottom:1px solid var(--line,#263548);margin-bottom:12px}
+      .pcr-brand-mark{display:flex;align-items:center;gap:9px;color:#67e8f9;font-size:11px;font-weight:800;letter-spacing:.14em}
+      .pcr-brand-title{font-size:17px;font-weight:800;line-height:1.2;margin-top:9px;color:#f8fafc}
+      .pcr-brand-sub{font-size:11px;color:#94a3b8;margin-top:5px}
+      .pcr-nav{display:grid;gap:5px}
+      .pcr-nav button{width:100%;display:flex;align-items:center;gap:11px;text-align:left;padding:11px 12px;border:1px solid transparent;border-radius:11px;background:transparent;color:#aab8ca;font-weight:650;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+      .pcr-nav button:hover{background:rgba(148,163,184,.08);color:#f8fafc}
+      .pcr-nav button.active{background:linear-gradient(90deg,rgba(34,211,238,.16),rgba(34,211,238,.06));border-color:rgba(34,211,238,.25);color:#67e8f9}
+      .pcr-main{min-width:0}
+      .pcr-header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:4px 2px 18px;margin-bottom:16px;border-bottom:1px solid var(--line,#263548)}
+      .pcr-header h1{font-size:clamp(25px,3vw,34px);margin:5px 0 4px;line-height:1.15}
+      .pcr-header p{margin:0;color:#94a3b8;font-size:13px}
+      .pcr-content{min-width:0}
+      .pcr-content .page{padding:0;margin:16px 0 0;max-width:none}
+      .pcr-content .page>.eyebrow,.pcr-content .page>h1,.pcr-content .page>.hero-subtitle{display:none}
+      .pcr-content .production-accordion{margin:0 0 14px}
+      .pcr-content h2{margin-top:0}
+      .pcr-section-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;margin-bottom:16px}
+      .pcr-section-heading h2{margin:0 0 5px}
+      .pcr-section-heading p{margin:0;color:#94a3b8;font-size:13px}
+      .pcr-toolbar{display:grid;grid-template-columns:minmax(220px,1fr) minmax(170px,220px);gap:10px;margin:14px 0 16px;padding:12px;background:rgba(8,15,27,.55);border:1px solid var(--line,#263548);border-radius:12px}
+      .pcr-toolbar input,.pcr-toolbar select{min-width:0}
+      .pcr-form-card{display:grid;gap:13px;align-content:start}
+      .pcr-form-card label{display:grid;gap:7px;color:#cbd5e1;font-size:13px;font-weight:650}
+      .pcr-form-card button{justify-self:start;margin-top:3px}
+      .pcr-record-list{max-height:680px;overflow:auto;padding-right:4px}
+      .pcr-record{padding:14px 0;border-bottom:1px solid var(--line,#263548)}
+      .pcr-record:last-child{border-bottom:0}
+      .pcr-control-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:13px;margin-top:18px}
+      .pcr-control-card{padding:17px;border:1px solid var(--line,#263548);border-radius:14px;background:rgba(8,15,27,.5)}
+      .pcr-control-card p{min-height:40px;margin:7px 0 16px;color:#94a3b8;font-size:13px;line-height:1.5}
+      .pcr-control-state{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:750;margin-bottom:12px}
+      .pcr-control-state:before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+      .pcr-control-card button{width:100%}
+      .pcr-hall-layout{display:grid;grid-template-columns:minmax(260px,.85fr) minmax(320px,1.15fr);gap:16px;align-items:start}
+      .pcr-hall-entry{display:flex;justify-content:space-between;gap:14px;padding:15px 0;border-bottom:1px solid var(--line,#263548)}
+      .pcr-hall-entry:last-child{border-bottom:0}
+      .pcr-empty{padding:24px 12px;text-align:center;color:#94a3b8;font-size:13px}
+      @media(max-width:700px){.pcr-toolbar{grid-template-columns:1fr}.pcr-hall-layout{grid-template-columns:1fr}}
+      @media(max-width:850px){.pcr-shell{grid-template-columns:1fr;gap:14px}.pcr-sidebar{position:relative;top:auto;padding:10px}.pcr-brand{display:none}.pcr-nav{display:flex;overflow-x:auto;gap:6px;padding-bottom:2px}.pcr-nav button{width:auto;flex:0 0 auto;white-space:nowrap;padding:10px 12px}.pcr-header{padding-bottom:13px}}
+      @media(max-width:560px){.pcr-nav button{font-size:12px;padding:9px 10px}.pcr-nav button svg{width:15px;height:15px}.pcr-header{align-items:flex-start}.pcr-header .secondary-button{padding:9px 11px}}
+    `}</style>
+    <div className="pcr-shell">
+      <aside className="pcr-sidebar">
+        <div className="pcr-brand"><div className="pcr-brand-mark"><ShieldCheck size={17}/> JS REALITY · PRODUCTION</div><div className="pcr-brand-title">Control Room</div><div className="pcr-brand-sub">Season operations centre</div></div>
+        <nav className="pcr-nav" aria-label="Production Control Room sections">{sections.map(item => { const Icon = item.icon; return <button key={item.id} onClick={()=>setSection(item.id)} className={section===item.id?"active":""} aria-current={section===item.id?"page":undefined}><Icon size={17}/><span>{item.label}</span></button>; })}</nav>
+      </aside>
+      <main className="pcr-main">
+        <header className="pcr-header"><div><div className="eyebrow">JS REALITY · PRODUCTION</div><h1>Production Control Room</h1><p>Season operations, contestant activity and production management.</p></div><button className="secondary-button" onClick={refresh}><Radio size={16}/> Refresh dashboard</button></header>
+        {error && <div className="rating-alert error">{error}</div>}{notice && <div className="rating-success">{notice}</div>}
+        <div className="pcr-content">
     {section === "overview" && <><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(170px,1fr))",gap:12,marginBottom:18}}><div style={card}><div className="eyebrow">CONTESTANTS TRACKED</div><h2>{activity.length}</h2></div><div style={card}><div className="eyebrow">ONLINE NOW</div><h2 style={{color:"#22c55e"}}>{onlineCount}</h2></div><div style={card}><div className="eyebrow">OFFLINE</div><h2>{Math.max(0,activity.length-onlineCount)}</h2></div><div style={card}><div className="eyebrow">HALL OF FAME</div><h2>{winners.length}</h2></div></div><div style={card}><h2>Live activity</h2>{activity.slice(0,8).map(row=><div key={row.user_id} style={{display:"flex",alignItems:"center",gap:10,padding:"10px 0",borderBottom:"1px solid var(--line, #263548)"}}><span style={{width:10,height:10,borderRadius:"50%",background:row.is_online?"#22c55e":"#64748b",boxShadow:row.is_online?"0 0 9px #22c55e":"none"}}/><strong style={{flex:1}}>{row.profile_name}</strong><small>{row.is_online?"Online":`Last seen ${formatDate(row.last_seen_at)}`}</small></div>)}</div></>}
-    {section === "activity" && <div style={card}><div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center",flexWrap:"wrap"}}><h2>Contestant activity</h2><select style={field} value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">All contestants</option><option value="online">Online</option><option value="offline">Offline</option><option value="inactive">Inactive</option><option value="blocked">Blocked</option><option value="eliminated">Eliminated</option></select></div><div style={{overflowX:"auto"}}><table className="production-table" style={{width:"100%",minWidth:760}}><thead><tr><th>Contestant</th><th>Status</th><th>Last login</th><th>Last activity</th><th>Unread</th></tr></thead><tbody>{filteredActivity.map(row=><tr key={row.user_id}><td><strong>{row.profile_name}</strong></td><td><span style={{color:row.is_online?"#22c55e":"#94a3b8"}}>● {row.is_online?"Online":row.account_status||"Offline"}</span></td><td>{formatDate(row.last_login_at)}</td><td>{formatDate(row.last_seen_at)}</td><td>{row.unread_count||0}</td></tr>)}</tbody></table></div></div>}
-    {section === "announcements" && <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(280px,1fr))",gap:16}}><form style={card} onSubmit={addAnnouncement}><h2>Prepare announcement</h2><label>Title<input style={field} required value={announcementForm.title} onChange={e=>setAnnouncementForm({...announcementForm,title:e.target.value})}/></label><label>Message<textarea style={field} required rows={5} value={announcementForm.content} onChange={e=>setAnnouncementForm({...announcementForm,content:e.target.value})}/></label><label>Schedule for (optional)<input style={field} type="datetime-local" value={announcementForm.scheduled_for} onChange={e=>setAnnouncementForm({...announcementForm,scheduled_for:e.target.value})}/></label><button disabled={busy} style={action} className="primary-button">Save announcement</button></form><div style={card}><h2>Announcement queue</h2>{announcements.map(item=><div key={item.id} style={{padding:"12px 0",borderBottom:"1px solid var(--line, #263548)"}}><strong>{item.title}</strong><p>{item.content}</p><small>{item.status} · {item.scheduled_for?formatDate(item.scheduled_for):"Not scheduled"}</small></div>)}</div></div>}
-    {section === "history" && <div style={{display:"grid",gridTemplateColumns:"minmax(240px,0.8fr) minmax(300px,1.2fr)",gap:16}}><form style={card} onSubmit={addEvent}><h2>Record an event</h2><label>Event type<select style={field} value={eventForm.event_type} onChange={e=>setEventForm({...eventForm,event_type:e.target.value})}>{["Block","Influencer decision","Challenge","Eviction","Season update","Production update"].map(v=><option key={v}>{v}</option>)}</select></label><label>Details<textarea style={field} required rows={5} value={eventForm.description} onChange={e=>setEventForm({...eventForm,description:e.target.value})}/></label><button disabled={busy} className="primary-button" style={action}>Add to history</button></form><div style={card}><h2>Event history</h2>{events.map(item=><article key={item.id} style={{padding:"12px 0",borderBottom:"1px solid var(--line, #263548)"}}><strong>{item.event_type}</strong><p>{item.description}</p><small>{formatDate(item.created_at)}</small></article>)}</div></div>}
-    {section === "emergency" && <div style={card}><h2>Emergency controls</h2><p>These switches save the production state. Enforcement in voting, posting and game actions must be connected to the corresponding database functions before treating them as hard locks.</p>{[["season_paused","Pause season"],["voting_frozen","Freeze voting"],["posting_disabled","Temporarily disable posting"]].map(([key,label])=><div key={key} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"15px 0",borderBottom:"1px solid var(--line, #263548)"}}><div><strong>{label}</strong><div><small>{controls[key]?"Currently enabled":"Currently disabled"}</small></div></div><button style={action} className={controls[key]?"danger-button":"secondary-button"} onClick={()=>toggleControl(key)}>{controls[key]?"Turn off":"Turn on"}</button></div>)}</div>}
-    {section === "hall" && <div style={{display:"grid",gridTemplateColumns:"minmax(260px,0.8fr) minmax(300px,1.2fr)",gap:16}}><form style={card} onSubmit={addWinner}><h2>Add a winner</h2><label>Season<input style={field} required value={winnerForm.season_name} onChange={e=>setWinnerForm({...winnerForm,season_name:e.target.value})}/></label><label>Winner<input style={field} required value={winnerForm.winner_name} onChange={e=>setWinnerForm({...winnerForm,winner_name:e.target.value})}/></label><label>Runner-up<input style={field} value={winnerForm.runner_up} onChange={e=>setWinnerForm({...winnerForm,runner_up:e.target.value})}/></label><label>Year<input style={field} type="number" min="2000" max="2100" value={winnerForm.year} onChange={e=>setWinnerForm({...winnerForm,year:e.target.value})}/></label><label>Notes<textarea style={field} rows={3} value={winnerForm.notes} onChange={e=>setWinnerForm({...winnerForm,notes:e.target.value})}/></label><button disabled={busy} className="primary-button" style={action}>Add to Hall of Fame</button></form><div style={card}><h2>Hall of Fame</h2>{winners.map(item=><article key={item.id} style={{display:"flex",justifyContent:"space-between",gap:12,padding:"14px 0",borderBottom:"1px solid var(--line, #263548)"}}><div><div className="eyebrow">{item.year} · {item.season_name}</div><h3>{item.winner_name}</h3>{item.runner_up&&<p>Runner-up: {item.runner_up}</p>}{item.notes&&<small>{item.notes}</small>}</div><button className="secondary-button" onClick={()=>deleteWinner(item.id)} aria-label="Delete entry"><Trash2 size={16}/></button></article>)}</div></div>}
-    {section === "tools" && <ProductionPage onProductionFeedPost={onProductionFeedPost} feedPosts={feedPosts} feedLoading={feedLoading} feedError={feedError} onDeleteFeedPost={onDeleteFeedPost} onReactFeedPost={onReactFeedPost}/>}
+    {section === "activity" && <>
+      <section style={card}>
+        <div className="pcr-section-heading"><div><h2>Contestant activity</h2><p>Find contestants and review their current status, login and activity.</p></div><div className="eyebrow">{filteredActivity.length} OF {activity.length} CONTESTANTS</div></div>
+        <div className="pcr-toolbar"><input style={field} type="search" placeholder="Search contestants…" value={activitySearch} onChange={e=>setActivitySearch(e.target.value)} aria-label="Search contestants"/><select style={field} value={filter} onChange={e=>setFilter(e.target.value)} aria-label="Filter contestant status"><option value="all">All statuses</option><option value="online">Online</option><option value="offline">Offline</option><option value="inactive">Inactive</option><option value="blocked">Blocked</option><option value="eliminated">Eliminated</option></select></div>
+        <div style={{overflowX:"auto"}}><table className="production-table" style={{width:"100%",minWidth:760}}><thead><tr><th>Contestant</th><th>Status</th><th>Last login</th><th>Last activity</th><th>Unread</th></tr></thead><tbody>{filteredActivity.map(row=><tr key={row.user_id}><td><strong>{row.profile_name}</strong></td><td><span style={{color:row.is_online?"#22c55e":"#94a3b8"}}>● {row.is_online?"Online":row.account_status||"Offline"}</span></td><td>{formatDate(row.last_login_at)}</td><td>{formatDate(row.last_seen_at)}</td><td>{row.unread_count||0}</td></tr>)}</tbody></table>{filteredActivity.length===0&&<div className="pcr-empty">No contestants match these filters.</div>}</div>
+      </section>
+      <ProductionPage controlRoomSection="activity" />
+    </>}
+
+    {section === "history" && <div style={{display:"grid",gridTemplateColumns:"minmax(260px,.78fr) minmax(320px,1.22fr)",gap:16,alignItems:"start"}}>
+      <form className="pcr-form-card" style={card} onSubmit={addEvent}><div><h2>Record an event</h2><p style={{margin:"4px 0 0",color:"#94a3b8",fontSize:13}}>Add a production note to the season timeline.</p></div><label>Event category<select style={field} value={eventForm.event_type} onChange={e=>setEventForm({...eventForm,event_type:e.target.value})}>{["Block","Influencer decision","Challenge","Eviction","Season update","Production update"].map(v=><option key={v}>{v}</option>)}</select></label><label>Event details<textarea style={field} required rows={5} placeholder="What happened?" value={eventForm.description} onChange={e=>setEventForm({...eventForm,description:e.target.value})}/></label><button disabled={busy} className="primary-button" style={action}>Add event to history</button></form>
+      <div style={card}><div className="pcr-section-heading"><div><h2>Event history</h2><p>Search and filter recorded production events.</p></div><span className="eyebrow">{filteredEvents.length} EVENTS</span></div><div className="pcr-toolbar"><input style={field} type="search" placeholder="Search event details…" value={eventSearch} onChange={e=>setEventSearch(e.target.value)}/><select style={field} value={eventTypeFilter} onChange={e=>setEventTypeFilter(e.target.value)}><option value="all">All event types</option>{[...new Set(events.map(item=>item.event_type).filter(Boolean))].map(v=><option key={v} value={v}>{v}</option>)}</select></div><div className="pcr-record-list">{filteredEvents.map(item=><article className="pcr-record" key={item.id}><div style={{display:"flex",justifyContent:"space-between",gap:10,flexWrap:"wrap"}}><strong>{item.event_type}</strong><small>{formatDate(item.created_at)}</small></div><p style={{margin:"7px 0 0",whiteSpace:"pre-wrap"}}>{item.description}</p></article>)}{filteredEvents.length===0&&<div className="pcr-empty">No events match your search.</div>}</div></div>
+    </div>}
+    {section === "emergency" && <><section style={card}><div className="pcr-section-heading"><div><h2>Emergency controls</h2><p>Production-wide switches and safeguards.</p></div><span className="eyebrow">{Object.values(controls).filter(Boolean).length} ACTIVE</span></div><div style={{padding:"12px 14px",borderRadius:11,border:"1px solid rgba(245,158,11,.25)",background:"rgba(245,158,11,.07)",color:"#fbbf24",fontSize:12,lineHeight:1.55}}>These controls currently save their enabled state in the database. They should only be treated as hard locks where the relevant app and database actions enforce them.</div><div className="pcr-control-grid">{[["season_paused","Pause season","Mark the season as paused while Production reviews an issue."],["voting_frozen","Freeze voting","Mark voting as frozen during a voting-related issue."],["posting_disabled","Disable posting","Mark contestant posting as temporarily disabled."]].map(([key,label,description])=><article className="pcr-control-card" key={key}><div className="eyebrow">PRODUCTION SAFEGUARD</div><h3 style={{margin:"8px 0 0"}}>{label}</h3><p>{description}</p><div className="pcr-control-state" style={{color:controls[key]?"#f87171":"#22c55e"}}>{controls[key]?"Enabled":"Disabled"}</div><button style={action} className={controls[key]?"danger-button":"secondary-button"} onClick={()=>toggleControl(key)}>{controls[key]?"Disable control":"Enable control"}</button></article>)}</div></section><div style={{marginTop:16}}><ProductionPage controlRoomSection="emergency" /></div></>}
+    {section === "season" && <ProductionPage controlRoomSection="season" />}
+    {section === "hall" && <div className="pcr-hall-layout"><form className="pcr-form-card" style={card} onSubmit={addWinner}><div><h2>Add a winner</h2><p style={{margin:"4px 0 0",color:"#94a3b8",fontSize:13}}>Record the winner and runner-up for a season.</p></div><label>Season name<input style={field} required placeholder="e.g. The Circle" value={winnerForm.season_name} onChange={e=>setWinnerForm({...winnerForm,season_name:e.target.value})}/></label><label>Winner<input style={field} required value={winnerForm.winner_name} onChange={e=>setWinnerForm({...winnerForm,winner_name:e.target.value})}/></label><label>Runner-up<input style={field} value={winnerForm.runner_up} onChange={e=>setWinnerForm({...winnerForm,runner_up:e.target.value})}/></label><label>Year<input style={field} type="number" min="2000" max="2100" value={winnerForm.year} onChange={e=>setWinnerForm({...winnerForm,year:e.target.value})}/></label><label>Notes<textarea style={field} rows={3} value={winnerForm.notes} onChange={e=>setWinnerForm({...winnerForm,notes:e.target.value})}/></label><button disabled={busy} className="primary-button" style={action}>Add winner</button></form><div style={card}><div className="pcr-section-heading"><div><h2>Hall of Fame</h2><p>Past season winners and finalists.</p></div><span className="eyebrow">{winners.length} ENTRIES</span></div><div className="pcr-record-list">{winners.map(item=><article className="pcr-hall-entry" key={item.id}><div><div className="eyebrow">{item.year} · {item.season_name}</div><h3 style={{margin:"7px 0"}}>{item.winner_name}</h3>{item.runner_up&&<p style={{margin:"0 0 6px"}}>Runner-up: {item.runner_up}</p>}{item.notes&&<small>{item.notes}</small>}</div><button className="secondary-button" onClick={()=>deleteWinner(item.id)} aria-label={`Delete ${item.season_name} Hall of Fame entry`} title="Delete entry"><Trash2 size={16}/></button></article>)}{winners.length===0&&<div className="pcr-empty">No Hall of Fame entries yet.</div>}</div></div></div>}
+        </div>
+      </main>
+    </div>
   </div>;
 }
 
-function ProductionPage({ onProductionFeedPost, feedPosts, feedLoading, feedError, onDeleteFeedPost, onReactFeedPost }) {
+function ProductionPage({ onProductionFeedPost, feedPosts, feedLoading, feedError, onDeleteFeedPost, onReactFeedPost, controlRoomSection = null }) {
   const [notice, setNotice] = useState("");
   const [noticeType, setNoticeType] = useState("success");
 
@@ -1504,11 +1609,11 @@ isCurrentInfluencer: person.is_current_influencer || false,
 
   const changeSeasonState = async (action) => {
     if (action === "launch") {
-      const confirmed = window.confirm("Launch The Circle Season 3 now? This will mark the season LIVE and permanently lock the cast controls.");
+      const confirmed = window.confirm("Launch The Circle now? This will mark the season LIVE and permanently lock the cast controls.");
       if (!confirmed) return;
     }
     if (action === "lock") {
-      const confirmed = window.confirm("Lock the Season 3 cast? You will need to unlock it before making further cast changes.");
+      const confirmed = window.confirm("Lock the cast? You will need to unlock it before making further cast changes.");
       if (!confirmed) return;
     }
     if (action === "unlock") {
@@ -1525,7 +1630,7 @@ isCurrentInfluencer: person.is_current_influencer || false,
       setSeasonStatus(data?.season_status || "preparing");
       setCastLocked(Boolean(data?.cast_locked));
       setLaunchedAt(data?.launched_at || null);
-      setCastNotice(action === "launch" ? "The Circle Season 3 is now LIVE." : action === "lock" ? "Cast locked. Season 3 is ready to launch." : "Cast unlocked. Season returned to preparation.");
+      setCastNotice(action === "launch" ? "The Circle The season is now LIVE." : action === "lock" ? "Cast locked. The season is ready to launch." : "Cast unlocked. Season returned to preparation.");
     } catch (error) {
       setCastError(error.message || "Could not update the season status.");
     } finally {
@@ -1881,22 +1986,14 @@ isCurrentInfluencer: person.is_current_influencer || false,
   background: #505d70;
 }
       `}</style>
-      <div className="eyebrow">
-        RESTRICTED AREA · ADMINISTRATORS ONLY
-      </div>
-
-      <h1>Production</h1>
-
-      <p className="hero-subtitle">
-        Manage the Circle from behind the scenes.
-      </p>
-
+      {(!controlRoomSection || controlRoomSection === "activity") && <>
       <details className="production-accordion">
         <summary><span>Production profile</span><small>Manage your Production display name and photo</small></summary>
         <ProductionIdentity />
       </details>
+      </>}
 
-      <details className="production-accordion">
+      {(!controlRoomSection || controlRoomSection === "emergency") && <details className="production-accordion">
         <summary><span>Chat settings</span><small>Control whether contestants can start private 1-to-1 conversations</small></summary>
         <section className="panel production-compose" style={{padding: "22px"}}>
           <div className="section-heading">
@@ -1909,7 +2006,7 @@ isCurrentInfluencer: person.is_current_influencer || false,
           {privateChatsError && <div className="rating-alert error">{privateChatsError}</div>}
           {privateChatsNotice && <div className="rating-success">{privateChatsNotice}</div>}
         </section>
-      </details>
+      </details>}
 
       
 
@@ -1924,8 +2021,7 @@ isCurrentInfluencer: person.is_current_influencer || false,
       </div>
 
       {/* CONTESTANT MANAGEMENT */}
-
-      <details className="production-accordion" open>
+      {(!controlRoomSection || controlRoomSection === "activity") && <details className="production-accordion" open>
         <summary><span>Contestant Management</span><small>Create accounts, manage profiles, season access and Influencer status</small></summary>
       <section className="panel production-compose">
 
@@ -2241,9 +2337,10 @@ isCurrentInfluencer: person.is_current_influencer || false,
         </div>
 
       </section>
-      </details>
+      </details>}
 
       {/* CAST MANAGEMENT */}
+      {(!controlRoomSection || controlRoomSection === "season") && <>
       <details className="production-accordion">
       <summary><span>Season setup &amp; cast management</span><small>Choose the cast, lock selections and launch the season</small></summary>
       <section className="panel production-compose cast-management">
@@ -2251,8 +2348,8 @@ isCurrentInfluencer: person.is_current_influencer || false,
           <div className="season-control-heading">
             <div>
               <span className={`season-status-pill ${seasonStatus}`}>{seasonStatus === "live" ? "LIVE" : seasonStatus === "ready" ? "READY TO LAUNCH" : "PREPARING"}</span>
-              <h3>Season 3 setup</h3>
-              <p>{seasonStatus === "live" ? "Season 3 has been launched. Cast and season setup are locked." : castLocked ? "The cast is locked and ready. Launch when Production is happy to begin." : "Prepare the cast, lock it when final, then launch the season when you are ready."}</p>
+              <h3>Season setup</h3>
+              <p>{seasonStatus === "live" ? "The season has been launched. Cast and season setup are locked." : castLocked ? "The cast is locked and ready. Launch when Production is happy to begin." : "Prepare the cast, lock it when final, then launch the season when you are ready."}</p>
             </div>
             {seasonStatus === "live" && <span className="season-live-indicator"><span /> SEASON LIVE</span>}
           </div>
@@ -2268,7 +2365,7 @@ isCurrentInfluencer: person.is_current_influencer || false,
             {seasonStatus !== "live" && !castLocked && <button type="button" className="primary-button" disabled={castBusy || loadingCast || selectedCastIds.length < 2 || selectedCastIds.length > castLimit || createdContestants.some((person) => selectedCastIds.includes(person.userId) && person.isActive === false)} onClick={() => changeSeasonState("lock")}><LockKeyhole size={16} /> Lock cast</button>}
             {seasonStatus !== "live" && castLocked && <>
               <button type="button" className="secondary-button" disabled={castBusy} onClick={() => changeSeasonState("unlock")}><Pencil size={15} /> Unlock cast</button>
-              <button type="button" className="primary-button launch-season-button" disabled={castBusy} onClick={() => changeSeasonState("launch")}><Radio size={16} /> Launch Season 3</button>
+              <button type="button" className="primary-button launch-season-button" disabled={castBusy} onClick={() => changeSeasonState("launch")}><Radio size={16} /> Launch season</button>
             </>}
             {seasonStatus === "live" && <span className="season-launched-note">Season launched{launchedAt ? ` · ${new Date(launchedAt).toLocaleString()}` : ""}</span>}
           </div>
@@ -2278,7 +2375,7 @@ isCurrentInfluencer: person.is_current_influencer || false,
         <div className="section-heading">
           <div>
             <h2>Cast Management</h2>
-            <p>Choose which created contestants are entering Season 3. Unselected accounts remain in reserve.</p>
+            <p>Choose which created contestants are entering the season. Unselected accounts remain in reserve.</p>
           </div>
           <span className="count-pill">{selectedCastIds.length} / {castLimit} selected</span>
         </div>
@@ -2332,7 +2429,7 @@ isCurrentInfluencer: person.is_current_influencer || false,
                   <div className="cast-roster-avatar">{person.avatarUrl ? <img src={person.avatarUrl} alt="" /> : <UserRound size={20} />}</div>
                   <div className="cast-roster-details">
                     <strong>{person.profileName}</strong>
-                    <small>@{person.username} · {inactive ? "Account inactive" : selected ? "Selected for Season 3" : "Reserve contestant"}</small>
+                    <small>@{person.username} · {inactive ? "Account inactive" : selected ? "Selected for the season" : "Reserve contestant"}</small>
                   </div>
                   <span className={`cast-roster-status ${selected ? "selected" : inactive ? "inactive" : "reserve"}`}>{selected ? "IN CAST" : inactive ? "INACTIVE" : "RESERVE"}</span>
                   <button type="button" className={selected ? "secondary-button" : "primary-button"} disabled={castBusy || castLocked || seasonStatus === "live" || (inactive && !selected) || (!selected && selectedCastIds.length >= castLimit)} onClick={() => toggleCastMember(person)}>
@@ -2346,7 +2443,7 @@ isCurrentInfluencer: person.is_current_influencer || false,
         <div className="contestant-form-security"><LockKeyhole size={17} /><span>Cast selections are saved in Supabase and can only be changed by Production. Selecting someone does not activate their login account.</span></div>
         <div className="cast-readiness">
           <ShieldCheck size={19} />
-          <div><strong>{seasonStatus === "live" ? "Season 3 is live" : castLocked ? "Cast locked and ready" : selectedCastIds.length >= 2 ? "Cast selection in progress" : "Cast selection in progress"}</strong><small>{selectedCastIds.length} of {castLimit} places filled. {seasonStatus === "live" ? "Cast changes are permanently disabled." : castLocked ? "Unlock the cast if you need to make changes before launch." : "You can continue editing until Production locks the cast."}</small></div>
+          <div><strong>{seasonStatus === "live" ? "The season is live" : castLocked ? "Cast locked and ready" : selectedCastIds.length >= 2 ? "Cast selection in progress" : "Cast selection in progress"}</strong><small>{selectedCastIds.length} of {castLimit} places filled. {seasonStatus === "live" ? "Cast changes are permanently disabled." : castLocked ? "Unlock the cast if you need to make changes before launch." : "You can continue editing until Production locks the cast."}</small></div>
         </div>
       </section>
       </details>
@@ -2379,7 +2476,7 @@ isCurrentInfluencer: person.is_current_influencer || false,
       {/* Feed moderation and Production announcements have been removed from this page. */}
 
       <details className="production-accordion">
-        <summary><span>Season reset</span><small>Danger zone · Reset Season 3 activity or cast</small></summary>
+        <summary><span>Season reset</span><small>Danger zone · Reset season activity or cast</small></summary>
       <ProductionSeasonReset onResetComplete={(result) => {
         setSeasonStatus("preparing");
         setCastLocked(false);
@@ -2391,6 +2488,7 @@ isCurrentInfluencer: person.is_current_influencer || false,
         setCastError("");
       }} />
       </details>
+      </>}
 
     </div>
   );
@@ -2589,15 +2687,15 @@ const isSpectator = !isProduction && !isContestant;
 
   useEffect(() => { loadCircleFeed(); }, [isContestant, isProduction, session?.user?.id, circleLobby?.is_live]);
 
-  const createContestantFeedPost = async (content) => {
-    const { data, error } = await supabase.rpc("create_circle_feed_post", { p_content: content });
+  const createContestantFeedPost = async (content, imagePath = null) => {
+    const { data, error } = await supabase.rpc("create_circle_feed_post", { p_content: content, p_image_path: imagePath });
     if (error) return { error: error.message || "Could not publish your post." };
     await loadCircleFeed();
     return { ok: true, data };
   };
 
-  const createProductionFeedPost = async (content) => {
-    const { data, error } = await supabase.rpc("production_create_circle_feed_post", { p_content: content });
+  const createProductionFeedPost = async (content, imagePath = null) => {
+    const { data, error } = await supabase.rpc("production_create_circle_feed_post", { p_content: content, p_image_path: imagePath });
     if (error) return { error: error.message || "Could not publish the announcement." };
     await loadCircleFeed();
     return { ok: true, data };
@@ -2776,10 +2874,10 @@ const page = useMemo(() => {
 
   return <div className="app-shell">
     <header className="topbar">
-      <div className="brand"><div className="brand-mark"><span /></div><div><strong>JS REALITY</strong><small>THE CIRCLE · SEASON 3</small></div></div>
+      <div className="brand"><div className="brand-mark"><span /></div><div><strong>JS REALITY</strong><small>THE CIRCLE</small></div></div>
       <div className="top-actions">
           {(isContestant || isProduction) && <RankingCountdown isProduction={isProduction} />}
-          <div className="header-season-status"><span /> SEASON 3 · LIVE</div>
+          <div className="header-season-status"><span /> LIVE</div>
   {isSpectator && (
     <button
       className="primary-button"

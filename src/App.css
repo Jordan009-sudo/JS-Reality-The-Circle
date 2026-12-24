@@ -3508,3 +3508,32 @@ h1 {
 *::-webkit-scrollbar-thumb:hover {
   background: #505d70;
 }
+
+/* Circle Feed photo sizing */
+.feed-post-image-wrap {
+  width: 100%;
+  max-width: 550px;
+  margin: 12px 0 16px;
+  overflow: hidden;
+  border-radius: 12px;
+}
+
+.feed-post-image {
+  display: block;
+  width: 100%;
+  max-height: 420px;
+  object-fit: contain;
+  object-position: left center;
+  border-radius: 12px;
+}
+
+/* Mobile adjustments */
+@media (max-width: 600px) {
+  .feed-post-image-wrap {
+    max-width: 100%;
+  }
+
+  .feed-post-image {
+    max-height: 350px;
+  }
+}
