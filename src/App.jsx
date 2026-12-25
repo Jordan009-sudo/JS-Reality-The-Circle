@@ -257,6 +257,20 @@ function CircleFeed({ posts, loading, error, onPost, onDelete, onReact, isProduc
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [reactionBusy, setReactionBusy] = useState(null);
+  const [canReact, setCanReact] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    const updateReactionAccess = async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (alive) setCanReact(Boolean(session?.user?.id && !session.user.is_anonymous));
+    };
+    updateReactionAccess();
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (alive) setCanReact(Boolean(session?.user?.id && !session.user.is_anonymous));
+    });
+    return () => { alive = false; subscription.unsubscribe(); };
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -310,6 +324,10 @@ function CircleFeed({ posts, loading, error, onPost, onDelete, onReact, isProduc
   };
 
   const react = async (postId, reaction) => {
+    if (!canReact) {
+      setNotice("Please sign in with your account to like or dislike posts.");
+      return;
+    }
     if (!onReact || reactionBusy) return;
     setReactionBusy(`${postId}-${reaction}`); setNotice("");
     const result = await onReact(postId, reaction);
@@ -342,9 +360,10 @@ function CircleFeed({ posts, loading, error, onPost, onDelete, onReact, isProduc
             {post.image_path && imageUrls[String(post.id)] && <div className="feed-post-image-wrap"><img className="feed-post-image" src={imageUrls[String(post.id)]} alt={`Photo shared by ${post.author_name || "a contestant"}`} loading="lazy" /></div>}
             {post.image_path && !imageUrls[String(post.id)] && <div className="feed-error">Photo could not be loaded.</div>}
             <div className="feed-reactions" aria-label="Post reactions">
-              <button type="button" className={`feed-reaction-button ${post.my_reaction === "like" ? "selected" : ""}`} onClick={() => react(post.id, "like")} disabled={!onReact || Boolean(reactionBusy)} aria-pressed={post.my_reaction === "like"}>👍 <span>{Number(post.likes || 0)}</span></button>
-              <button type="button" className={`feed-reaction-button ${post.my_reaction === "dislike" ? "selected" : ""}`} onClick={() => react(post.id, "dislike")} disabled={!onReact || Boolean(reactionBusy)} aria-pressed={post.my_reaction === "dislike"}>👎 <span>{Number(post.dislikes || 0)}</span></button>
+              <button type="button" className={`feed-reaction-button ${post.my_reaction === "like" ? "selected" : ""}`} onClick={() => react(post.id, "like")} disabled={!canReact || !onReact || Boolean(reactionBusy)} aria-pressed={post.my_reaction === "like"} title={canReact ? "Like this post" : "Sign in to react"}>👍 <span>{Number(post.likes || 0)}</span></button>
+              <button type="button" className={`feed-reaction-button ${post.my_reaction === "dislike" ? "selected" : ""}`} onClick={() => react(post.id, "dislike")} disabled={!canReact || !onReact || Boolean(reactionBusy)} aria-pressed={post.my_reaction === "dislike"} title={canReact ? "Dislike this post" : "Sign in to react"}>👎 <span>{Number(post.dislikes || 0)}</span></button>
             </div>
+            {!canReact && <small className="feed-reaction-login-note">Sign in to like or dislike posts.</small>}
           </article>
         ))}</div>
       )}
@@ -1347,9 +1366,8 @@ function ProductionControlRoom({ onProductionFeedPost, feedPosts, feedLoading, f
       .pcr-hall-entry:last-child{border-bottom:0}
       .pcr-empty{padding:24px 12px;text-align:center;color:#94a3b8;font-size:13px}
       @media(max-width:700px){.pcr-toolbar{grid-template-columns:1fr}.pcr-hall-layout{grid-template-columns:1fr}}
-      @media(max-width:850px){.pcr-shell{grid-template-columns:minmax(0,1fr);gap:14px}.pcr-sidebar{position:relative;top:auto;padding:10px;min-width:0}.pcr-brand{display:none}.pcr-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));overflow:visible;gap:7px;padding:0}.pcr-nav button{width:100%;min-width:0;min-height:43px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:7px;white-space:normal;text-align:center;padding:9px 7px;font-size:12px;line-height:1.2}.pcr-nav button span{min-width:0;overflow-wrap:anywhere}.pcr-nav button svg{width:16px;height:16px;flex:0 0 auto}.pcr-header{padding-bottom:13px}}
-      @media(max-width:560px){.pcr-nav{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.pcr-nav button{font-size:11px;padding:10px 7px;min-height:44px}.pcr-nav button svg{width:15px;height:15px}.pcr-header{align-items:flex-start}.pcr-header>div{min-width:0;flex:1 1 100%}.pcr-header .secondary-button{padding:9px 11px;max-width:100%}.pcr-content{overflow-x:clip}}
-      @media(max-width:360px){.pcr-nav button{font-size:10px;gap:5px;padding:9px 5px}}
+      @media(max-width:850px){.pcr-shell{grid-template-columns:1fr;gap:14px}.pcr-sidebar{position:relative;top:auto;padding:10px}.pcr-brand{display:none}.pcr-nav{display:flex;overflow-x:auto;gap:6px;padding-bottom:2px}.pcr-nav button{width:auto;flex:0 0 auto;white-space:nowrap;padding:10px 12px}.pcr-header{padding-bottom:13px}}
+      @media(max-width:560px){.pcr-nav button{font-size:12px;padding:9px 10px}.pcr-nav button svg{width:15px;height:15px}.pcr-header{align-items:flex-start}.pcr-header .secondary-button{padding:9px 11px}}
     `}</style>
     <div className="pcr-shell">
       <aside className="pcr-sidebar">
@@ -2703,6 +2721,10 @@ const isSpectator = !isProduction && !isContestant;
   };
 
   const reactToCircleFeedPost = async (postId, reaction) => {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user?.id || user.is_anonymous) {
+      return { error: "Please sign in with your account to like or dislike posts." };
+    }
     const { data, error } = await supabase.rpc("toggle_circle_feed_reaction", {
       p_post_id: postId,
       p_reaction: reaction
