@@ -2551,17 +2551,10 @@ useEffect(() => {
       return;
     }
 
-    const { data, error: signInError } =
-      await supabase.auth.signInAnonymously();
-
-    if (signInError) {
-      console.error("Anonymous sign-in failed:", signInError.message);
-      setAuthLoading(false);
-      return;
-    }
-
+    // Public visitors use the Supabase anon key and public read RPCs.
+    // Do not create an anonymous Auth user/session for read-only browsing.
     if (mounted) {
-      setSession(data.session);
+      setSession(null);
       setAuthLoading(false);
     }
   };
@@ -2654,12 +2647,7 @@ const isSpectator = !isProduction && !isContestant;
   useEffect(() => {
     let mounted = true;
     const loadCircleLobby = async () => {
-      if (!session?.user?.id) {
-  setCircleLobby(null);
-  setLobbyLoading(false);
-  setLobbyError("");
-  return;
-}
+      // Public spectators do not need an Auth session; use the public read RPC.
       setLobbyLoading(true);
       setLobbyError("");
       const { data, error } = await supabase.rpc(
@@ -2684,16 +2672,13 @@ const isSpectator = !isProduction && !isContestant;
   const [feedError, setFeedError] = useState("");
 
   const loadCircleFeed = async () => {
-  if (!session?.user?.id) {
-    setFeedPosts([]);
-    setFeedLoading(false);
-    return;
-  }
     setFeedLoading(true);
     setFeedError("");
     const { data, error } = isProduction
       ? await supabase.rpc("production_list_circle_feed")
-      : await supabase.rpc("get_circle_feed");
+      : isSpectator
+        ? await supabase.rpc("get_public_circle_feed")
+        : await supabase.rpc("get_circle_feed");
     if (error) {
       console.error("Could not load Circle Feed:", error);
       setFeedError(error.message || "Unable to load the Circle Feed.");
@@ -2757,11 +2742,40 @@ const isSpectator = !isProduction && !isContestant;
   };
 
   const deleteCircleFeedPost = async (postId) => {
+    const post = feedPosts.find((item) => String(item.id) === String(postId));
+    if (!post) {
+      setFeedError("Could not find that post. Refresh the Circle Feed and try again.");
+      return;
+    }
+
+    const confirmed = window.confirm(
+      post.image_path
+        ? "Delete this post and its photo permanently?"
+        : "Delete this post permanently?"
+    );
+    if (!confirmed) return;
+
+    setFeedError("");
     const { error } = await supabase.rpc("delete_circle_feed_post", { p_post_id: postId });
     if (error) {
       setFeedError(error.message || "Could not delete this post.");
       return;
     }
+
+    // The database post is removed first. Then remove its private Storage object.
+    // If Storage deletion is denied or fails, report it so the orphaned image
+    // can be cleaned up without restoring the already-deleted post.
+    if (post.image_path) {
+      const { error: storageError } = await supabase.storage
+        .from("circle-feed-media")
+        .remove([post.image_path]);
+      if (storageError) {
+        setFeedError(
+          `The post was deleted, but its photo could not be removed: ${storageError.message}`
+        );
+      }
+    }
+
     await loadCircleFeed();
   };
 

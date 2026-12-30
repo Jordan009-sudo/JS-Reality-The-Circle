@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Turnstile } from "@marsidev/react-turnstile";
 import { supabase } from "./lib/supabase";
 import "./Login.css";
 
@@ -8,6 +9,9 @@ function Login() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState("");
+  const [captchaKey, setCaptchaKey] = useState(0);
+  const turnstileSiteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -25,6 +29,16 @@ function Login() {
       return;
     }
 
+    if (!turnstileSiteKey) {
+      setError("Login protection is not configured yet. Please contact Production.");
+      return;
+    }
+
+    if (!captchaToken) {
+      setError("Please complete the security check before signing in.");
+      return;
+    }
+
     setLoading(true);
 
     const internalEmail =
@@ -34,6 +48,7 @@ function Login() {
       const { error } = await supabase.auth.signInWithPassword({
         email: internalEmail,
         password,
+        options: { captchaToken },
       });
 
       if (error) {
@@ -46,6 +61,8 @@ function Login() {
       setError("Incorrect username or password. Please try again.");
     } finally {
       setLoading(false);
+      setCaptchaToken("");
+      setCaptchaKey((current) => current + 1);
     }
   };
 
@@ -121,6 +138,29 @@ function Login() {
             </div>
           </div>
 
+          <div className="login-captcha">
+            {turnstileSiteKey ? (
+              <Turnstile
+                key={captchaKey}
+                siteKey={turnstileSiteKey}
+                onSuccess={(token) => {
+                  setCaptchaToken(token);
+                  setError("");
+                }}
+                onExpire={() => setCaptchaToken("")}
+                onError={() => {
+                  setCaptchaToken("");
+                  setError("The security check could not load. Please refresh and try again.");
+                }}
+                options={{ theme: "dark" }}
+              />
+            ) : (
+              <p className="login-error" role="alert">
+                Security check setup is incomplete. Please contact Production.
+              </p>
+            )}
+          </div>
+
           {error && (
             <div className="login-error" role="alert">
               {error}
@@ -130,7 +170,7 @@ function Login() {
           <button
             type="submit"
             className="login-submit"
-            disabled={loading}
+            disabled={loading || !captchaToken || !turnstileSiteKey}
           >
             {loading ? "SIGNING IN..." : "ENTER THE CIRCLE"}
           </button>
